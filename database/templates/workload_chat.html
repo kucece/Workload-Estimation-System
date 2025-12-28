@@ -1,0 +1,396 @@
+{% extends "base.html" %}
+
+{% block title %}工作量评估对话 - {{ target_name }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-md-8">
+            <div class="card mb-4">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">
+                        <i class="bi bi-chat-dots"></i> 工作量评估对话 - {{ target_name }}
+                    </h5>
+                    <div>
+                        {% if target_type == 'module' %}
+                        <a href="{{ url_for('module_detail', module_code=target_code) }}" class="btn btn-sm btn-outline-secondary">
+                            <i class="bi bi-arrow-left"></i> 返回模块详情
+                        </a>
+                        {% else %}
+                        <a href="{{ url_for('module_detail', module_code=context_info.module_code) }}" class="btn btn-sm btn-outline-secondary">
+                            <i class="bi bi-arrow-left"></i> 返回模块详情
+                        </a>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="card-body">
+                    <!-- 当前工作量显示 -->
+                    <div class="alert alert-info mb-3">
+                        <h6 class="alert-heading"><i class="bi bi-info-circle"></i> 当前工作量评估</h6>
+                        <table class="table table-sm table-bordered mb-0">
+                            <thead>
+                                <tr>
+                                    <th>乐观(O)</th>
+                                    <th>最可能(M)</th>
+                                    <th>悲观(P)</th>
+                                    <th>期望值(E)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td id="currentOptimistic">{{ current_workload.optimistic }}</td>
+                                    <td id="currentMostLikely">{{ current_workload.most_likely }}</td>
+                                    <td id="currentPessimistic">{{ current_workload.pessimistic }}</td>
+                                    <td class="fw-bold" id="currentExpected">{{ current_workload.expected }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <!-- 聊天区域 -->
+                    <div id="chatContainer" class="border rounded p-3 mb-3" style="height: 500px; overflow-y: auto; background-color: #f8f9fa;">
+                        <div id="chatMessages">
+                            <!-- 初始欢迎消息 -->
+                            <div class="mb-3">
+                                <div class="d-flex">
+                                    <div class="flex-shrink-0">
+                                        <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center" style="width: 40px; height: 40px;">
+                                            <i class="bi bi-robot"></i>
+                                        </div>
+                                    </div>
+                                    <div class="flex-grow-1 ms-3">
+                                        <div class="card">
+                                            <div class="card-body">
+                                                <p class="mb-0">您好！我是工作量评估专家。我可以帮助您评估和论证工作量，通过对话达成共识。</p>
+                                                <p class="mb-0 mt-2">您可以：</p>
+                                                <ul class="mb-0">
+                                                    <li>询问工作量评估的理由和必要性</li>
+                                                    <li>提出质疑或建议调整</li>
+                                                    <li>要求我提供更详细的说明</li>
+                                                </ul>
+                                                <p class="mb-0 mt-2">请告诉我您想了解什么？</p>
+                                            </div>
+                                        </div>
+                                        <small class="text-muted">刚刚</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 输入区域 -->
+                    <div class="input-group">
+                        <input type="text" class="form-control" id="chatInput" placeholder="输入您的问题或反馈..." onkeypress="if(event.key === 'Enter') sendMessage()">
+                        <button class="btn btn-primary" type="button" onclick="sendMessage()" id="sendBtn">
+                            <i class="bi bi-send"></i> 发送
+                        </button>
+                        <button class="btn btn-outline-info" type="button" onclick="generateJustification()" id="justificationBtn">
+                            <i class="bi bi-file-text"></i> 生成必要性说明
+                        </button>
+                    </div>
+                    
+                    <!-- 工作量调整建议（如果有） -->
+                    <div id="workloadAdjustmentSuggestion" class="mt-3" style="display: none;">
+                        <div class="alert alert-warning">
+                            <h6 class="alert-heading"><i class="bi bi-lightbulb"></i> AI建议调整工作量</h6>
+                            <p>基于对话，AI建议调整工作量如下：</p>
+                            <table class="table table-sm table-bordered mb-2">
+                                <thead>
+                                    <tr>
+                                        <th>乐观(O)</th>
+                                        <th>最可能(M)</th>
+                                        <th>悲观(P)</th>
+                                        <th>期望值(E)</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td id="suggestedOptimistic">-</td>
+                                        <td id="suggestedMostLikely">-</td>
+                                        <td id="suggestedPessimistic">-</td>
+                                        <td class="fw-bold" id="suggestedExpected">-</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                            <button class="btn btn-sm btn-success" onclick="applySuggestedWorkload()">应用建议</button>
+                            <button class="btn btn-sm btn-secondary" onclick="dismissSuggestion()">忽略</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-4">
+            <!-- 上下文信息 -->
+            <div class="card mb-3">
+                <div class="card-header">
+                    <h6 class="mb-0"><i class="bi bi-info-circle"></i> 上下文信息</h6>
+                </div>
+                <div class="card-body">
+                    {% if target_type == 'module' %}
+                    <p><strong>模块描述:</strong></p>
+                    <p class="text-muted small">{{ context_info.description or '(未提供)' }}</p>
+                    <p><strong>分类:</strong> {{ context_info.category or '(未分类)' }}</p>
+                    <p><strong>子功能数:</strong> {{ context_info.subfunctions_count }}</p>
+                    {% else %}
+                    <p><strong>功能概述:</strong></p>
+                    <p class="text-muted small">{{ context_info.overview or '(未提供)' }}</p>
+                    <p><strong>所属模块:</strong> {{ context_info.module_name }}</p>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <!-- 操作提示 -->
+            <div class="card">
+                <div class="card-header">
+                    <h6 class="mb-0"><i class="bi bi-lightbulb"></i> 对话提示</h6>
+                </div>
+                <div class="card-body">
+                    <ul class="small mb-0">
+                        <li>可以询问工作量评估的理由</li>
+                        <li>可以提出质疑或建议</li>
+                        <li>可以要求调整工作量</li>
+                        <li>可以要求更详细的说明</li>
+                        <li>通过多轮对话达成共识</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let chatHistory = [];
+    const targetType = '{{ target_type }}';
+    const targetCode = '{{ target_code }}';
+    let suggestedWorkload = null;
+    
+    // 滚动到底部
+    function scrollToBottom() {
+        const container = document.getElementById('chatContainer');
+        container.scrollTop = container.scrollHeight;
+    }
+    
+    // 添加消息到聊天区域
+    function addMessage(role, content, isAdjustment = false) {
+        const messagesDiv = document.getElementById('chatMessages');
+        const messageDiv = document.createElement('div');
+        messageDiv.className = 'mb-3';
+        
+        if (role === 'user') {
+            messageDiv.innerHTML = `
+                <div class="d-flex justify-content-end">
+                    <div class="flex-grow-1 me-3" style="max-width: 70%;">
+                        <div class="card bg-primary text-white">
+                            <div class="card-body">
+                                <p class="mb-0">${content.replace(/\n/g, '<br>')}</p>
+                            </div>
+                        </div>
+                        <small class="text-muted">刚刚</small>
+                    </div>
+                    <div class="flex-shrink-0">
+                        <div class="bg-secondary text-white rounded-circle d-flex align-items-center justify-content-center" style="width: 40px; height: 40px;">
+                            <i class="bi bi-person"></i>
+                        </div>
+                    </div>
+                </div>
+            `;
+        } else {
+            messageDiv.innerHTML = `
+                <div class="d-flex">
+                    <div class="flex-shrink-0">
+                        <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center" style="width: 40px; height: 40px;">
+                            <i class="bi bi-robot"></i>
+                        </div>
+                    </div>
+                    <div class="flex-grow-1 ms-3">
+                        <div class="card">
+                            <div class="card-body">
+                                <p class="mb-0">${content.replace(/\n/g, '<br>')}</p>
+                            </div>
+                        </div>
+                        <small class="text-muted">刚刚</small>
+                    </div>
+                </div>
+            `;
+        }
+        
+        messagesDiv.appendChild(messageDiv);
+        scrollToBottom();
+    }
+    
+    // 发送消息
+    async function sendMessage() {
+        const input = document.getElementById('chatInput');
+        const message = input.value.trim();
+        
+        if (!message) {
+            return;
+        }
+        
+        // 禁用输入和按钮
+        input.disabled = true;
+        const sendBtn = document.getElementById('sendBtn');
+        sendBtn.disabled = true;
+        sendBtn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> 发送中...';
+        
+        // 添加用户消息
+        addMessage('user', message);
+        chatHistory.push({'role': 'user', 'content': message});
+        
+        // 清空输入
+        input.value = '';
+        
+        try {
+            const response = await fetch('/api/workload-chat', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    target_type: targetType,
+                    target_code: targetCode,
+                    message: message,
+                    chat_history: chatHistory
+                })
+            });
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                const data = result.data;
+                
+                // 添加AI回复
+                addMessage('assistant', data.reply);
+                chatHistory.push({'role': 'assistant', 'content': data.reply});
+                
+                // 如果有工作量调整建议，显示
+                if (data.adjusted_workload) {
+                    suggestedWorkload = data.adjusted_workload;
+                    const expected = (suggestedWorkload.optimistic + 4 * suggestedWorkload.most_likely + suggestedWorkload.pessimistic) / 6;
+                    suggestedWorkload.expected = expected;
+                    
+                    document.getElementById('suggestedOptimistic').textContent = suggestedWorkload.optimistic.toFixed(1);
+                    document.getElementById('suggestedMostLikely').textContent = suggestedWorkload.most_likely.toFixed(1);
+                    document.getElementById('suggestedPessimistic').textContent = suggestedWorkload.pessimistic.toFixed(1);
+                    document.getElementById('suggestedExpected').textContent = expected.toFixed(1);
+                    document.getElementById('workloadAdjustmentSuggestion').style.display = 'block';
+                }
+            } else {
+                alert('发送失败: ' + (result.message || '未知错误'));
+            }
+        } catch (error) {
+            console.error('发送错误:', error);
+            alert('发送失败: ' + error.message);
+        } finally {
+            // 恢复输入和按钮
+            input.disabled = false;
+            sendBtn.disabled = false;
+            sendBtn.innerHTML = '<i class="bi bi-send"></i> 发送';
+            input.focus();
+        }
+    }
+    
+    // 生成必要性说明
+    async function generateJustification() {
+        const btn = document.getElementById('justificationBtn');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> 生成中...';
+        
+        try {
+            const response = await fetch('/api/workload-justification', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    target_type: targetType,
+                    target_code: targetCode
+                })
+            });
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                const justification = result.data.justification;
+                
+                // 添加AI消息
+                addMessage('assistant', `**工作量必要性说明：**\n\n${justification}`);
+                chatHistory.push({'role': 'assistant', 'content': `工作量必要性说明：\n\n${justification}`});
+            } else {
+                alert('生成失败: ' + (result.message || '未知错误'));
+            }
+        } catch (error) {
+            console.error('生成错误:', error);
+            alert('生成失败: ' + error.message);
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-file-text"></i> 生成必要性说明';
+        }
+    }
+    
+    // 应用建议的工作量
+    async function applySuggestedWorkload() {
+        if (!suggestedWorkload) {
+            alert('没有可应用的建议');
+            return;
+        }
+        
+        if (!confirm('确定要应用AI建议的工作量调整吗？')) {
+            return;
+        }
+        
+        try {
+            let url, body;
+            if (targetType === 'module') {
+                url = `/api/module/${targetCode}/update-workload`;
+                body = {
+                    optimistic: suggestedWorkload.optimistic,
+                    most_likely: suggestedWorkload.most_likely,
+                    pessimistic: suggestedWorkload.pessimistic
+                };
+            } else {
+                url = `/api/subfunction/${targetCode}/update-workload`;
+                body = {
+                    optimistic: suggestedWorkload.optimistic,
+                    most_likely: suggestedWorkload.most_likely,
+                    pessimistic: suggestedWorkload.pessimistic
+                };
+            }
+            
+            const response = await fetch(url, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(body)
+            });
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                alert('工作量更新成功！');
+                location.reload();
+            } else {
+                alert('更新失败: ' + (result.message || '未知错误'));
+            }
+        } catch (error) {
+            console.error('更新错误:', error);
+            alert('更新失败: ' + error.message);
+        }
+    }
+    
+    // 忽略建议
+    function dismissSuggestion() {
+        document.getElementById('workloadAdjustmentSuggestion').style.display = 'none';
+        suggestedWorkload = null;
+    }
+    
+    // 页面加载时聚焦输入框
+    window.onload = function() {
+        document.getElementById('chatInput').focus();
+        scrollToBottom();
+    };
+</script>
+{% endblock %}
+

@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+
+{% block title %}分类管理 - 工作量估算管理系统{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">模块分类管理</h5>
+                <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#categoryModal" onclick="openCategoryModal()">
+                    <i class="bi bi-plus-circle"></i> 新建分类
+                </button>
+            </div>
+            <div class="card-body">
+                {% if categories %}
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>序号</th>
+                                <th>分类代码</th>
+                                <th>分类名称</th>
+                                <th>描述</th>
+                                <th>排序</th>
+                                <th>模块数量</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for cat in categories %}
+                            <tr>
+                                <td>{{ loop.index }}</td>
+                                <td><code>{{ cat.code }}</code></td>
+                                <td>{{ cat.name }}</td>
+                                <td>{{ cat.description or '-' }}</td>
+                                <td>{{ cat.sort_order }}</td>
+                                <td>
+                                    {% if cat.module_count %}
+                                    <span class="badge bg-primary">{{ cat.module_count }}</span>
+                                    {% else %}
+                                    <span class="badge bg-secondary">0</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <button type="button" class="btn btn-sm btn-outline-primary" 
+                                            onclick="openCategoryModal({{ cat.id }}, '{{ cat.code }}', '{{ cat.name }}', '{{ cat.description or '' }}', {{ cat.sort_order }})">
+                                        <i class="bi bi-pencil"></i> 编辑
+                                    </button>
+                                    {% if cat.module_count == 0 %}
+                                    <button type="button" class="btn btn-sm btn-outline-danger" 
+                                            onclick="deleteCategory({{ cat.id }}, '{{ cat.name }}')">
+                                        <i class="bi bi-trash"></i> 删除
+                                    </button>
+                                    {% else %}
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" disabled title="该分类下有模块，无法删除">
+                                        <i class="bi bi-trash"></i> 删除
+                                    </button>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="alert alert-info">
+                    <i class="bi bi-info-circle"></i> 暂无分类，请先创建分类。
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 分类编辑模态框 -->
+<div class="modal fade" id="categoryModal" tabindex="-1" aria-labelledby="categoryModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="categoryModalLabel">新建分类</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="categoryForm" method="POST">
+                <div class="modal-body">
+                    <input type="hidden" name="category_id" id="category_id">
+                    
+                    <div class="mb-3">
+                        <label class="form-label">分类代码 *</label>
+                        <input type="text" class="form-control" name="code" id="category_code" required 
+                               pattern="[a-z0-9_-]+" title="只能包含小写字母、数字、下划线和连字符">
+                        <small class="form-text text-muted">例如: desktop, mobile, common（只能包含小写字母、数字、下划线和连字符）</small>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">分类名称 *</label>
+                        <input type="text" class="form-control" name="name" id="category_name" required>
+                        <small class="form-text text-muted">例如: 桌面端, 移动端, 公共模块</small>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">描述</label>
+                        <textarea class="form-control" name="description" id="category_description" rows="2"></textarea>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">排序</label>
+                        <input type="number" class="form-control" name="sort_order" id="category_sort_order" value="0" min="0">
+                        <small class="form-text text-muted">数字越小越靠前</small>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    function openCategoryModal(id, code, name, description, sortOrder) {
+        const modal = document.getElementById('categoryModal');
+        const form = document.getElementById('categoryForm');
+        const title = document.getElementById('categoryModalLabel');
+        
+        if (id) {
+            // 编辑模式
+            title.textContent = '编辑分类';
+            document.getElementById('category_id').value = id;
+            document.getElementById('category_code').value = code || '';
+            document.getElementById('category_code').readOnly = true; // 编辑时不允许修改代码
+            document.getElementById('category_name').value = name || '';
+            document.getElementById('category_description').value = description || '';
+            document.getElementById('category_sort_order').value = sortOrder || 0;
+            form.action = '/category/' + id + '/edit';
+        } else {
+            // 新建模式
+            title.textContent = '新建分类';
+            form.reset();
+            document.getElementById('category_id').value = '';
+            document.getElementById('category_code').readOnly = false;
+            form.action = '/category/new';
+        }
+        
+        new bootstrap.Modal(modal).show();
+    }
+    
+    function deleteCategory(id, name) {
+        if (!confirm('确定要删除分类 "' + name + '" 吗？\n\n注意：删除后无法恢复！')) {
+            return;
+        }
+        
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = '/category/' + id + '/delete';
+        document.body.appendChild(form);
+        form.submit();
+    }
+</script>
+{% endblock %}
+

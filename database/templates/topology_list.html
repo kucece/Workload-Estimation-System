@@ -1,0 +1,1027 @@
+{% extends "base.html" %}
+
+{% block title %}拓扑排序列表 - 工作量估算管理系统{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-md-12">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h2><i class="bi bi-diagram-3"></i> 模块拓扑排序列表</h2>
+            <div>
+                <div class="btn-group me-2" role="group" aria-label="视图切换">
+                    <button type="button" class="btn btn-outline-primary active" id="listViewBtn" onclick="switchView('list')">
+                        <i class="bi bi-list-ul"></i> 列表视图
+                    </button>
+                    <button type="button" class="btn btn-outline-primary" id="visualViewBtn" onclick="switchView('visual')">
+                        <i class="bi bi-diagram-3"></i> 可视化视图
+                    </button>
+                    <button type="button" class="btn btn-outline-primary" id="ganttViewBtn" onclick="switchView('gantt')">
+                        <i class="bi bi-calendar-range"></i> 甘特图视图
+                    </button>
+                </div>
+                <button type="button" class="btn btn-primary" id="aiResortBtn" onclick="aiResort()">
+                    <i class="bi bi-magic"></i> AI智能重排
+                </button>
+                <a href="{{ url_for('index') }}" class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-left"></i> 返回模块列表
+                </a>
+                <a href="{{ url_for('workload_display') }}" class="btn btn-info">
+                    <i class="bi bi-graph-up"></i> 工作量展示
+                </a>
+            </div>
+        </div>
+        <div class="alert alert-info">
+            <i class="bi bi-info-circle"></i>
+            <strong>说明：</strong>本列表按照模块间的依赖关系，使用拓扑排序算法确定功能开发顺序。
+            必须先完成依赖项，才能开始开发被依赖的模块。
+        </div>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-md-4">
+        <div class="card stat-card">
+            <div class="card-body text-center">
+                <h5>已排序模块</h5>
+                <div class="expected-value">{{ stats.total_sorted }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card stat-card">
+            <div class="card-body text-center">
+                <h5>未排序模块</h5>
+                <div class="expected-value">{{ stats.total_unsorted }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card stat-card">
+            <div class="card-body text-center">
+                <h5>总模块数</h5>
+                <div class="expected-value">{{ stats.total_modules }}</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 列表视图 -->
+<div id="listView">
+{% if modules %}
+<div class="card mb-4">
+    <div class="card-header bg-primary text-white">
+        <h5 class="mb-0">
+            <i class="bi bi-list-ol"></i> 拓扑排序顺序（按开发顺序排列）
+        </h5>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th style="width: 80px;">排序</th>
+                        <th>模块名称</th>
+                        <th>模块代码</th>
+                        <th>分类</th>
+                        <th>优先级</th>
+                        <th>工作量（人天）</th>
+                        <th style="width: 200px;">操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for module in modules %}
+                    <tr>
+                        <td>
+                            <span class="badge bg-primary" style="font-size: 1em; padding: 0.5em 0.75em;">
+                                #{{ module.sort_order }}
+                            </span>
+                        </td>
+                        <td>
+                            <strong>{{ module.module_name }}</strong>
+                        </td>
+                        <td>
+                            <code>{{ module.module_code }}</code>
+                        </td>
+                        <td>
+                            <span class="badge bg-secondary">{{ module.category_name }}</span>
+                        </td>
+                        <td>
+                            <span class="badge bg-{{ 'danger' if module.priority == 'P0' else 'warning' if module.priority == 'P1' else 'info' }}">
+                                {{ module.priority or 'P1' }}
+                            </span>
+                        </td>
+                        <td>
+                            <span class="fw-bold text-primary">{{ module.expected or 0 }}</span>
+                        </td>
+                        <td>
+                            <a href="{{ url_for('module_detail', module_code=module.module_code) }}" class="btn btn-sm btn-outline-primary" title="查看详情">
+                                <i class="bi bi-eye"></i> 详情
+                            </a>
+                            <a href="{{ url_for('module_workload_display', module_code=module.module_code) }}" class="btn btn-sm btn-outline-info" title="查看工作量">
+                                <i class="bi bi-graph-up"></i> 工作量
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+{% if unsorted_modules %}
+<div class="card mb-4">
+    <div class="card-header bg-warning text-dark">
+        <h5 class="mb-0">
+            <i class="bi bi-exclamation-triangle"></i> 未排序模块（sort_order = 0）
+        </h5>
+    </div>
+    <div class="card-body">
+        <div class="alert alert-warning">
+            <i class="bi bi-info-circle"></i>
+            以下模块尚未设置拓扑排序顺序。请通过导入脚本从"功能开发拓扑顺序.md"文件中导入排序信息。
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>模块名称</th>
+                        <th>模块代码</th>
+                        <th>分类</th>
+                        <th>优先级</th>
+                        <th>工作量（人天）</th>
+                        <th style="width: 200px;">操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for module in unsorted_modules %}
+                    <tr>
+                        <td>
+                            <strong>{{ module.module_name }}</strong>
+                        </td>
+                        <td>
+                            <code>{{ module.module_code }}</code>
+                        </td>
+                        <td>
+                            <span class="badge bg-secondary">{{ module.category_name }}</span>
+                        </td>
+                        <td>
+                            <span class="badge bg-{{ 'danger' if module.priority == 'P0' else 'warning' if module.priority == 'P1' else 'info' }}">
+                                {{ module.priority or 'P1' }}
+                            </span>
+                        </td>
+                        <td>
+                            <span class="fw-bold text-primary">{{ module.expected or 0 }}</span>
+                        </td>
+                        <td>
+                            <a href="{{ url_for('module_detail', module_code=module.module_code) }}" class="btn btn-sm btn-outline-primary" title="查看详情">
+                                <i class="bi bi-eye"></i> 详情
+                            </a>
+                            <a href="{{ url_for('module_workload_display', module_code=module.module_code) }}" class="btn btn-sm btn-outline-info" title="查看工作量">
+                                <i class="bi bi-graph-up"></i> 工作量
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+{% if not modules and not unsorted_modules %}
+<div class="card">
+    <div class="card-body text-center">
+        <p class="text-muted">暂无模块数据</p>
+        <a href="{{ url_for('index') }}" class="btn btn-primary">
+            <i class="bi bi-arrow-left"></i> 返回模块列表
+        </a>
+    </div>
+</div>
+{% endif %}
+</div>
+
+<!-- 可视化视图 -->
+<div id="visualView" style="display: none;">
+    <div class="card mb-4">
+        <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">
+                <i class="bi bi-diagram-3"></i> 模块依赖关系可视化
+            </h5>
+            <div>
+                <button type="button" class="btn btn-sm btn-light" onclick="resetNetworkLayout()">
+                    <i class="bi bi-arrow-clockwise"></i> 重置布局
+                </button>
+                <button type="button" class="btn btn-sm btn-light" onclick="fitNetwork()">
+                    <i class="bi bi-arrows-angle-contract"></i> 适应窗口
+                </button>
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="mb-3">
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="d-flex flex-wrap gap-2">
+                            <span class="badge bg-primary">
+                                <i class="bi bi-circle-fill"></i> 已排序模块
+                            </span>
+                            <span class="badge bg-warning">
+                                <i class="bi bi-circle-fill"></i> 未排序模块
+                            </span>
+                            <span class="badge bg-info">
+                                <i class="bi bi-circle-fill"></i> 技术预研
+                            </span>
+                            <span class="badge bg-secondary">
+                                <i class="bi bi-arrow-right"></i> 模块依赖
+                            </span>
+                            <span class="badge" style="background-color: #faad14;">
+                                <i class="bi bi-arrow-right" style="border-top: 2px dashed #faad14;"></i> 技术依赖（虚线）
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div id="networkContainer" style="height: 700px; border: 1px solid #dee2e6; border-radius: 4px; background-color: #f8f9fa;">
+                <div class="text-center p-5">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">加载中...</span>
+                    </div>
+                    <p class="mt-3">正在加载可视化数据...</p>
+                </div>
+            </div>
+            <div class="mt-3">
+                <small class="text-muted">
+                    <i class="bi bi-info-circle"></i>
+                    <strong>操作提示：</strong>拖拽节点可调整位置，鼠标悬停查看详细信息，滚轮缩放，右键拖拽平移。
+                </small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 甘特图视图 -->
+<div id="ganttView" style="display: none;">
+    <div class="card mb-4">
+        <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">
+                <i class="bi bi-calendar-range"></i> 模块排期甘特图（T+N可视化）
+            </h5>
+            <div>
+                <div class="input-group input-group-sm" style="width: 250px;">
+                    <span class="input-group-text">项目开始日期</span>
+                    <input type="date" class="form-control" id="projectStartDate" onchange="loadGanttData()">
+                </div>
+                <button type="button" class="btn btn-sm btn-light ms-2" onclick="loadGanttData()">
+                    <i class="bi bi-arrow-clockwise"></i> 刷新
+                </button>
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="mb-3">
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="d-flex flex-wrap gap-2">
+                            <span class="badge bg-danger">
+                                <i class="bi bi-circle-fill"></i> P0优先级
+                            </span>
+                            <span class="badge bg-warning">
+                                <i class="bi bi-circle-fill"></i> P1优先级
+                            </span>
+                            <span class="badge bg-info">
+                                <i class="bi bi-circle-fill"></i> P2优先级
+                            </span>
+                            <span class="badge bg-secondary">
+                                <i class="bi bi-info-circle"></i> T+N表示从项目开始到模块开始的天数
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div id="ganttContainer" style="height: 600px; border: 1px solid #dee2e6; border-radius: 4px; background-color: #ffffff; position: relative; overflow: auto;">
+                <div class="text-center p-5">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">加载中...</span>
+                    </div>
+                    <p class="mt-3">正在加载甘特图数据...</p>
+                </div>
+            </div>
+            <div class="mt-3">
+                <small class="text-muted">
+                    <i class="bi bi-info-circle"></i>
+                    <strong>说明：</strong>甘特图展示模块的开发排期，考虑依赖关系自动计算开始和结束时间。T+N表示从项目开始日期到模块开始日期的天数。
+                </small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- AI重排结果模态框 -->
+<div class="modal fade" id="aiResortModal" tabindex="-1" aria-labelledby="aiResortModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="aiResortModalLabel">
+                    <i class="bi bi-magic"></i> AI智能重排结果
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body" id="aiResortResult">
+                <div class="text-center">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">加载中...</span>
+                    </div>
+                    <p class="mt-3">AI正在分析模块信息，生成最优排序方案...</p>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" id="applyResortBtn" onclick="applyResort()" style="display: none;">
+                    <i class="bi bi-check-circle"></i> 应用排序
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 引入 vis-network 库 -->
+<script type="text/javascript" src="https://unpkg.com/vis-network@latest/standalone/umd/vis-network.min.js"></script>
+<link rel="stylesheet" type="text/css" href="https://unpkg.com/vis-network@latest/styles/vis-network.min.css">
+
+<script>
+    let aiResortResult = null;
+    let network = null;
+    let networkData = null;
+    let currentView = 'list';
+    let ganttData = null;
+
+    // 视图切换
+    function switchView(view) {
+        currentView = view;
+        const listView = document.getElementById('listView');
+        const visualView = document.getElementById('visualView');
+        const ganttView = document.getElementById('ganttView');
+        const listBtn = document.getElementById('listViewBtn');
+        const visualBtn = document.getElementById('visualViewBtn');
+        const ganttBtn = document.getElementById('ganttViewBtn');
+        
+        // 重置所有按钮状态
+        listBtn.classList.remove('active');
+        visualBtn.classList.remove('active');
+        ganttBtn.classList.remove('active');
+        
+        // 隐藏所有视图
+        listView.style.display = 'none';
+        visualView.style.display = 'none';
+        ganttView.style.display = 'none';
+        
+        if (view === 'list') {
+            listView.style.display = 'block';
+            listBtn.classList.add('active');
+        } else if (view === 'visual') {
+            visualView.style.display = 'block';
+            visualBtn.classList.add('active');
+            
+            // 如果网络图还未初始化，则初始化
+            if (!network && networkData) {
+                initNetwork();
+            } else if (!networkData) {
+                loadVisualizationData();
+            }
+        } else if (view === 'gantt') {
+            ganttView.style.display = 'block';
+            ganttBtn.classList.add('active');
+            
+            // 加载甘特图数据
+            loadGanttData();
+        }
+    }
+
+    // 加载可视化数据
+    async function loadVisualizationData() {
+        const container = document.getElementById('networkContainer');
+        container.innerHTML = `
+            <div class="text-center p-5">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">加载中...</span>
+                </div>
+                <p class="mt-3">正在加载可视化数据...</p>
+            </div>
+        `;
+        
+        try {
+            const response = await fetch('/api/topology/visualization-data');
+            const result = await response.json();
+            
+            if (result.success) {
+                networkData = result.data;
+                initNetwork();
+            } else {
+                container.innerHTML = `
+                    <div class="alert alert-danger m-3">
+                        <h6><i class="bi bi-exclamation-triangle"></i> 加载失败</h6>
+                        <p>${result.message || '未知错误'}</p>
+                    </div>
+                `;
+            }
+        } catch (error) {
+            console.error('加载可视化数据错误:', error);
+            container.innerHTML = `
+                <div class="alert alert-danger m-3">
+                    <h6><i class="bi bi-exclamation-triangle"></i> 请求失败</h6>
+                    <p>${error.message}</p>
+                </div>
+            `;
+        }
+    }
+
+    // 初始化网络图
+    function initNetwork() {
+        if (!networkData) return;
+        
+        const container = document.getElementById('networkContainer');
+        container.innerHTML = ''; // 清空加载提示
+        
+        // 处理节点样式
+        const nodes = new vis.DataSet(networkData.nodes.map(node => {
+            let color = '#6c757d'; // 默认灰色
+            let shape = 'box';
+            
+            if (node.group === 'sorted') {
+                color = '#0d6efd'; // 蓝色 - 已排序
+            } else if (node.group === 'unsorted') {
+                color = '#ffc107'; // 黄色 - 未排序
+            } else if (node.group === 'technology') {
+                color = '#0dcaf0'; // 青色 - 技术预研
+                shape = 'diamond';
+            }
+            
+            // 根据优先级设置边框颜色
+            let borderColor = color;
+            if (node.priority === 'P0') {
+                borderColor = '#dc3545'; // 红色边框
+            } else if (node.priority === 'P1') {
+                borderColor = '#ffc107'; // 黄色边框
+            }
+            
+            return {
+                id: node.id,
+                label: node.label.length > 15 ? node.label.substring(0, 15) + '...' : node.label,
+                title: `
+                    <div style="text-align: left; padding: 5px;">
+                        <strong>${node.label}</strong><br>
+                        <small>代码: ${node.code || 'N/A'}</small><br>
+                        <small>排序: ${node.sort_order > 0 ? '#' + node.sort_order : '未排序'}</small><br>
+                        <small>分类: ${node.category}</small><br>
+                        <small>优先级: ${node.priority || 'N/A'}</small><br>
+                        <small>工作量: ${node.expected || 0} 人天</small>
+                    </div>
+                `,
+                color: {
+                    background: color,
+                    border: borderColor,
+                    highlight: {
+                        background: color,
+                        border: borderColor
+                    }
+                },
+                shape: shape,
+                font: {
+                    size: 14,
+                    color: '#333'
+                },
+                borderWidth: node.priority === 'P0' ? 3 : 2,
+                // 根据排序顺序设置Y坐标，实现分层布局
+                y: node.sort_order > 0 ? node.sort_order * 100 : -100
+            };
+        }));
+        
+        // 处理边（连接线）
+        const edges = new vis.DataSet(networkData.edges);
+        
+        const data = { nodes: nodes, edges: edges };
+        
+        const options = {
+            nodes: {
+                shape: 'box',
+                margin: 10,
+                widthConstraint: {
+                    maximum: 150
+                },
+                heightConstraint: {
+                    maximum: 60
+                }
+            },
+            edges: {
+                arrows: {
+                    to: {
+                        enabled: true,
+                        scaleFactor: 1.2
+                    }
+                },
+                smooth: {
+                    type: 'cubicBezier',
+                    forceDirection: 'vertical',
+                    roundness: 0.4
+                },
+                font: {
+                    size: 12,
+                    align: 'middle'
+                }
+            },
+            layout: {
+                hierarchical: {
+                    enabled: false
+                }
+            },
+            physics: {
+                enabled: true,
+                stabilization: {
+                    enabled: true,
+                    iterations: 200
+                },
+                barnesHut: {
+                    gravitationalConstant: -2000,
+                    centralGravity: 0.1,
+                    springLength: 200,
+                    springConstant: 0.04,
+                    damping: 0.09
+                }
+            },
+            interaction: {
+                dragNodes: true,
+                dragView: true,
+                zoomView: true,
+                hover: true,
+                tooltipDelay: 100
+            }
+        };
+        
+        network = new vis.Network(container, data, options);
+        
+        // 网络事件监听
+        network.on('click', function(params) {
+            if (params.nodes.length > 0) {
+                const nodeId = params.nodes[0];
+                const node = networkData.nodes.find(n => n.id === nodeId);
+                if (node && node.code) {
+                    // 可以在这里添加点击跳转到详情页的功能
+                    // window.location.href = `/module/${node.code}`;
+                }
+            }
+        });
+        
+        // 适应窗口大小
+        network.once('stabilizationIterationsDone', function() {
+            network.fit({
+                animation: {
+                    duration: 1000,
+                    easingFunction: 'easeInOutQuad'
+                }
+            });
+        });
+    }
+
+    // 重置布局
+    function resetNetworkLayout() {
+        if (network) {
+            network.setOptions({
+                physics: {
+                    enabled: true
+                }
+            });
+            setTimeout(() => {
+                network.fit({
+                    animation: {
+                        duration: 1000,
+                        easingFunction: 'easeInOutQuad'
+                    }
+                });
+            }, 100);
+        }
+    }
+
+    // 适应窗口
+    function fitNetwork() {
+        if (network) {
+            network.fit({
+                animation: {
+                    duration: 1000,
+                    easingFunction: 'easeInOutQuad'
+                }
+            });
+        }
+    }
+
+    async function aiResort() {
+        const btn = document.getElementById('aiResortBtn');
+        const originalText = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> AI分析中...';
+        
+        const modal = new bootstrap.Modal(document.getElementById('aiResortModal'));
+        modal.show();
+        
+        const resultDiv = document.getElementById('aiResortResult');
+        resultDiv.innerHTML = `
+            <div class="text-center">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">加载中...</span>
+                </div>
+                <p class="mt-3">AI正在分析模块信息，生成最优排序方案...</p>
+            </div>
+        `;
+        
+        try {
+            const response = await fetch('/api/topology/ai-resort', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                }
+            });
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                aiResortResult = result.data;
+                displayResortResult(result.data);
+                document.getElementById('applyResortBtn').style.display = 'block';
+            } else {
+                resultDiv.innerHTML = `
+                    <div class="alert alert-danger">
+                        <h6><i class="bi bi-exclamation-triangle"></i> AI重排失败</h6>
+                        <p>${result.message || '未知错误'}</p>
+                    </div>
+                `;
+            }
+        } catch (error) {
+            console.error('AI重排错误:', error);
+            resultDiv.innerHTML = `
+                <div class="alert alert-danger">
+                    <h6><i class="bi bi-exclamation-triangle"></i> 请求失败</h6>
+                    <p>${error.message}</p>
+                </div>
+            `;
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = originalText;
+        }
+    }
+
+    function displayResortResult(data) {
+        const resultDiv = document.getElementById('aiResortResult');
+        const sortedModules = data.sorted_modules || [];
+        const reasoning = data.reasoning || '';
+        
+        let html = '';
+        
+        if (reasoning) {
+            html += `
+                <div class="alert alert-info mb-3">
+                    <h6><i class="bi bi-lightbulb"></i> AI分析说明</h6>
+                    <p class="mb-0">${reasoning.replace(/\n/g, '<br>')}</p>
+                </div>
+            `;
+        }
+        
+        if (sortedModules.length > 0) {
+            html += `
+                <h6 class="mb-3">建议的排序顺序（共 ${sortedModules.length} 个模块）</h6>
+                <div class="table-responsive">
+                    <table class="table table-bordered table-hover">
+                        <thead class="table-light">
+                            <tr>
+                                <th style="width: 80px;">新排序</th>
+                                <th style="width: 80px;">原排序</th>
+                                <th>模块名称</th>
+                                <th>模块代码</th>
+                                <th>分类</th>
+                                <th>优先级</th>
+                                <th>工作量</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+            `;
+            
+            sortedModules.forEach((module, index) => {
+                const changed = module.original_sort_order !== module.new_sort_order;
+                const rowClass = changed ? 'table-warning' : '';
+                html += `
+                    <tr class="${rowClass}">
+                        <td class="text-center">
+                            <span class="badge bg-primary">#${module.new_sort_order}</span>
+                        </td>
+                        <td class="text-center">
+                            ${module.original_sort_order ? `<span class="badge bg-secondary">#${module.original_sort_order}</span>` : '<span class="text-muted">未排序</span>'}
+                        </td>
+                        <td><strong>${module.module_name}</strong></td>
+                        <td><code>${module.module_code}</code></td>
+                        <td><span class="badge bg-secondary">${module.category || '未分类'}</span></td>
+                        <td>
+                            <span class="badge bg-${module.priority === 'P0' ? 'danger' : module.priority === 'P1' ? 'warning' : 'info'}">
+                                ${module.priority || 'P1'}
+                            </span>
+                        </td>
+                        <td><strong class="text-primary">${module.expected || 0}</strong> 人天</td>
+                    </tr>
+                `;
+            });
+            
+            html += `
+                        </tbody>
+                    </table>
+                </div>
+                <div class="alert alert-warning mt-3">
+                    <i class="bi bi-info-circle"></i>
+                    <strong>提示：</strong>黄色高亮的行表示排序发生了变化。点击"应用排序"按钮将更新所有模块的排序顺序。
+                </div>
+            `;
+        } else {
+            html += `
+                <div class="alert alert-warning">
+                    <i class="bi bi-exclamation-triangle"></i>
+                    未生成排序结果，请检查模块数据。
+                </div>
+            `;
+        }
+        
+        resultDiv.innerHTML = html;
+    }
+
+    async function applyResort() {
+        if (!aiResortResult || !aiResortResult.sorted_modules) {
+            alert('没有可应用的排序结果');
+            return;
+        }
+        
+        const applyBtn = document.getElementById('applyResortBtn');
+        const originalText = applyBtn.innerHTML;
+        applyBtn.disabled = true;
+        applyBtn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> 应用中...';
+        
+        try {
+            const response = await fetch('/api/topology/apply-resort', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    sorted_modules: aiResortResult.sorted_modules
+                })
+            });
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                alert('排序已成功应用！');
+                window.location.reload();
+            } else {
+                alert('应用排序失败: ' + (result.message || '未知错误'));
+                applyBtn.disabled = false;
+                applyBtn.innerHTML = originalText;
+            }
+        } catch (error) {
+            console.error('应用排序错误:', error);
+            alert('应用排序失败: ' + error.message);
+            applyBtn.disabled = false;
+            applyBtn.innerHTML = originalText;
+        }
+    }
+
+    // 加载甘特图数据
+    async function loadGanttData() {
+        const container = document.getElementById('ganttContainer');
+        container.innerHTML = `
+            <div class="text-center p-5">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">加载中...</span>
+                </div>
+                <p class="mt-3">正在加载甘特图数据...</p>
+            </div>
+        `;
+        
+        try {
+            // 获取项目开始日期
+            const startDateInput = document.getElementById('projectStartDate');
+            let startDate = startDateInput.value;
+            if (!startDate) {
+                // 如果没有设置，使用当前日期
+                const today = new Date();
+                startDate = today.toISOString().split('T')[0];
+                startDateInput.value = startDate;
+            }
+            
+            const response = await fetch(`/api/topology/gantt-data?start_date=${startDate}`);
+            const result = await response.json();
+            
+            if (result.success) {
+                ganttData = result.data;
+                renderGanttChart(result.data);
+            } else {
+                container.innerHTML = `
+                    <div class="alert alert-danger m-3">
+                        <h6><i class="bi bi-exclamation-triangle"></i> 加载失败</h6>
+                        <p>${result.message || '未知错误'}</p>
+                    </div>
+                `;
+            }
+        } catch (error) {
+            console.error('加载甘特图数据错误:', error);
+            container.innerHTML = `
+                <div class="alert alert-danger m-3">
+                    <h6><i class="bi bi-exclamation-triangle"></i> 请求失败</h6>
+                    <p>${error.message}</p>
+                </div>
+            `;
+        }
+    }
+
+    // 渲染甘特图（使用简单的HTML/CSS实现）
+    function renderGanttChart(data) {
+        const container = document.getElementById('ganttContainer');
+        const tasks = data.tasks || [];
+        const projectStartDate = new Date(data.project_start_date);
+        
+        if (tasks.length === 0) {
+            container.innerHTML = `
+                <div class="alert alert-info m-3">
+                    <i class="bi bi-info-circle"></i> 暂无已排序的模块数据
+                </div>
+            `;
+            return;
+        }
+        
+        // 计算总时间范围
+        let maxEndDate = projectStartDate;
+        tasks.forEach(task => {
+            const endDate = new Date(task.start_date);
+            endDate.setDate(endDate.getDate() + task.duration);
+            if (endDate > maxEndDate) {
+                maxEndDate = endDate;
+            }
+        });
+        
+        const totalDays = Math.ceil((maxEndDate - projectStartDate) / (1000 * 60 * 60 * 24)) + 1;
+        const daysToShow = Math.max(Math.min(totalDays, 180), 30); // 最多显示180天，至少30天
+        
+        // 生成日期标题（每周显示一次日期）
+        let dateHeaders = '';
+        for (let i = 0; i <= daysToShow; i++) {
+            const date = new Date(projectStartDate);
+            date.setDate(date.getDate() + i);
+            const dayOfWeek = date.getDay();
+            const isWeekStart = dayOfWeek === 0 || i === 0 || i === daysToShow;
+            
+            if (isWeekStart || i % 14 === 0) {
+                dateHeaders += `<th style="min-width: 50px; font-size: 11px; text-align: center; border-left: 2px solid #dee2e6;">
+                    <div>${date.getMonth() + 1}/${date.getDate()}</div>
+                    <div style="font-size: 9px; color: #6c757d;">${['日','一','二','三','四','五','六'][dayOfWeek]}</div>
+                </th>`;
+            } else {
+                dateHeaders += `<th style="min-width: 15px; font-size: 9px; text-align: center;"></th>`;
+            }
+        }
+        
+        // 生成任务行
+        let taskRows = '';
+        tasks.forEach((task, index) => {
+            const startDate = new Date(task.start_date);
+            const daysFromStart = Math.ceil((startDate - projectStartDate) / (1000 * 60 * 60 * 24));
+            const taskWidth = task.duration;
+            
+            // 根据优先级设置颜色
+            let priorityColor = '#0dcaf0'; // P2默认
+            let priorityClass = 'bg-info';
+            if (task.priority === 'P0') {
+                priorityColor = '#dc3545';
+                priorityClass = 'bg-danger';
+            } else if (task.priority === 'P1') {
+                priorityColor = '#ffc107';
+                priorityClass = 'bg-warning';
+            }
+            
+            // 生成日期单元格
+            let dateCells = '';
+            for (let i = 0; i <= daysToShow; i++) {
+                const isTaskDay = i >= daysFromStart && i < daysFromStart + taskWidth;
+                const date = new Date(projectStartDate);
+                date.setDate(date.getDate() + i);
+                const dayOfWeek = date.getDay();
+                const isWeekStart = dayOfWeek === 0 || i === 0 || i === daysToShow;
+                const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
+                
+                let cellStyle = `min-width: ${isWeekStart ? '50px' : '15px'}; height: 40px;`;
+                if (isTaskDay) {
+                    cellStyle += `background-color: ${priorityColor}; border: 1px solid ${priorityColor};`;
+                } else if (isWeekend) {
+                    cellStyle += `background-color: #f8f9fa;`;
+                } else {
+                    cellStyle += `background-color: white;`;
+                }
+                if (isWeekStart) {
+                    cellStyle += `border-left: 2px solid #dee2e6;`;
+                }
+                
+                dateCells += `<td class="gantt-day-cell" style="${cellStyle}"></td>`;
+            }
+            
+            taskRows += `
+                <tr style="border-bottom: 1px solid #e9ecef;">
+                    <td style="position: sticky; left: 0; background: white; z-index: 10; border-right: 2px solid #dee2e6; padding: 10px; min-width: 250px; vertical-align: middle;">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div style="flex: 1;">
+                                <div style="font-weight: 600; font-size: 13px; margin-bottom: 4px; color: #333;">${task.text}</div>
+                                <div style="font-size: 11px; color: #6c757d;">
+                                    <span class="badge bg-secondary" style="font-size: 10px;">T+${task.t_plus_n}</span>
+                                    <span style="margin: 0 4px;">|</span>
+                                    <span>${task.duration}工作日</span>
+                                    <span style="margin: 0 4px;">|</span>
+                                    <span>${task.expected}人天</span>
+                                </div>
+                            </div>
+                            <span class="badge ${priorityClass}" style="margin-left: 8px;">${task.priority}</span>
+                        </div>
+                    </td>
+                    ${dateCells}
+                </tr>
+            `;
+        });
+        
+        container.innerHTML = `
+            <div style="overflow-x: auto; overflow-y: auto; height: 100%;">
+                <table class="table table-sm gantt-table" style="margin: 0; border-collapse: separate; border-spacing: 0;">
+                    <thead style="position: sticky; top: 0; background: white; z-index: 20; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                        <tr>
+                            <th style="position: sticky; left: 0; background: white; z-index: 21; border-right: 2px solid #dee2e6; min-width: 250px; padding: 12px;">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <span><strong>模块名称</strong></span>
+                                    <small class="text-muted">共${tasks.length}个模块</small>
+                                </div>
+                            </th>
+                            ${dateHeaders}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${taskRows}
+                    </tbody>
+                </table>
+            </div>
+        `;
+    }
+</script>
+
+<style>
+    .gantt-table {
+        border-collapse: separate;
+        border-spacing: 0;
+        width: 100%;
+    }
+    
+    .gantt-day-cell {
+        padding: 0 !important;
+        border: 1px solid #e9ecef;
+        position: relative;
+        vertical-align: middle;
+    }
+    
+    .gantt-task-day {
+        border: 1px solid rgba(0,0,0,0.2);
+        position: relative;
+    }
+    
+    .gantt-task-day::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.3) 50%, transparent 100%);
+        pointer-events: none;
+    }
+    
+    #ganttContainer {
+        font-size: 12px;
+    }
+    
+    #ganttContainer .table {
+        font-size: 12px;
+    }
+    
+    #ganttContainer thead th {
+        background: #f8f9fa !important;
+        font-weight: 600;
+        border-bottom: 2px solid #dee2e6;
+    }
+    
+    #ganttContainer tbody tr:hover {
+        background-color: #f8f9fa;
+    }
+    
+    #ganttContainer tbody tr:hover .gantt-day-cell {
+        background-color: #f0f0f0 !important;
+    }
+</style>
+{% endblock %}
+

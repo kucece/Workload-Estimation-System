@@ -1,0 +1,305 @@
+{% extends "base.html" %}
+
+{% block title %}模块列表 - 工作量估算管理系统{% endblock %}
+
+{% block content %}
+<style>
+    .category-modules-container {
+        max-height: 600px;
+        overflow-y: auto;
+        overflow-x: hidden;
+    }
+    
+    .category-modules-container::-webkit-scrollbar {
+        width: 8px;
+    }
+    
+    .category-modules-container::-webkit-scrollbar-track {
+        background: #f1f1f1;
+        border-radius: 4px;
+    }
+    
+    .category-modules-container::-webkit-scrollbar-thumb {
+        background: #888;
+        border-radius: 4px;
+    }
+    
+    .category-modules-container::-webkit-scrollbar-thumb:hover {
+        background: #555;
+    }
+</style>
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card stat-card">
+            <div class="card-body text-center">
+                <h5>总模块数</h5>
+                <div class="expected-value" id="total-modules">-</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stat-card">
+            <div class="card-body text-center">
+                <h5>总工作量</h5>
+                <div class="expected-value" id="total-expected">-</div>
+                <small>人天</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stat-card">
+            <div class="card-body text-center">
+                <h5>子功能数</h5>
+                <div class="expected-value" id="total-subfunctions">-</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-light">
+            <div class="card-body text-center">
+                <a href="{{ url_for('module_new') }}" class="btn btn-primary">
+                    <i class="bi bi-plus-circle"></i> 新建模块
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% for category in categories %}
+<div class="card mb-4">
+    <div class="card-header bg-primary text-white">
+        <h5 class="mb-0">
+            {% if category.code == 'desktop' %}
+                <i class="bi bi-laptop"></i>
+            {% elif category.code == 'mobile' %}
+                <i class="bi bi-phone"></i>
+            {% else %}
+                <i class="bi bi-tools"></i>
+            {% endif %}
+            {{ category.name }} ({{ category.module_count }}个模块, {{ category.total_expected }}人天)
+        </h5>
+    </div>
+    <div class="card-body category-modules-container">
+        <div class="row">
+            {% for module in modules %}
+                {% if module.category_id == category.id %}
+                <div class="col-md-4 mb-3">
+                    <div class="card module-card h-100">
+                        <div class="card-body">
+                            <h6 class="card-title">
+                                <a href="{{ url_for('module_detail', module_code=module.module_code) }}" class="text-decoration-none">
+                                    {{ module.module_name }}
+                                </a>
+                            </h6>
+                            <p class="card-text text-muted small">{{ (module.description or '')[:100] }}{% if module.description and module.description|length > 100 %}...{% endif %}</p>
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span class="badge bg-{{ 'danger' if module.priority == 'P0' else 'warning' if module.priority == 'P1' else 'info' }}">
+                                    {{ module.priority or 'P1' }}
+                                </span>
+                                <span class="text-primary fw-bold">{{ "%.2f"|format(module.expected or 0) }} 人天</span>
+                            </div>
+                        </div>
+                        <div class="card-footer bg-transparent">
+                            <a href="{{ url_for('module_detail', module_code=module.module_code) }}" class="btn btn-sm btn-outline-primary">
+                                <i class="bi bi-eye"></i> 查看详情
+                            </a>
+                            <a href="{{ url_for('module_edit', module_code=module.module_code) }}" class="btn btn-sm btn-outline-secondary">
+                                <i class="bi bi-pencil"></i> 编辑
+                            </a>
+                            <button type="button" class="btn btn-sm btn-outline-danger" 
+                                    title="删除模块"
+                                    onclick="showDeletePreviewFromList('{{ module.module_code }}', '{{ module.module_name|replace("'", "\\'") }}', '{{ module.category_name|replace("'", "\\'") }}', '{{ module.file_path|replace("'", "\\'") }}', {{ "%.2f"|format(module.expected or 0) }})">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endfor %}
+
+<script>
+    // 加载统计数据
+    fetch('{{ url_for("api_stats") }}')
+        .then(response => response.json())
+        .then(data => {
+            document.getElementById('total-modules').textContent = data.total_modules;
+            document.getElementById('total-expected').textContent = data.total_expected.toFixed(1);
+            document.getElementById('total-subfunctions').textContent = data.total_subfunctions;
+        });
+    
+    // 模块列表页的删除预览
+    function showDeletePreviewFromList(moduleCode, moduleName, categoryName, filePath, expected) {
+        // 从API获取模块详情和子功能
+        fetch('/api/module/' + encodeURIComponent(moduleCode) + '/preview')
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showDeletePreview(data.module, data.sub_functions || []);
+                } else {
+                    // 如果API失败，使用基本信息
+                    const module = {
+                        module_code: moduleCode,
+                        module_name: moduleName,
+                        category_name: categoryName,
+                        file_path: filePath,
+                        expected: expected
+                    };
+                    showDeletePreview(module, []);
+                }
+            })
+            .catch(error => {
+                console.error('获取模块详情失败:', error);
+                // 使用基本信息
+                const module = {
+                    module_code: moduleCode,
+                    module_name: moduleName,
+                    category_name: categoryName,
+                    file_path: filePath,
+                    expected: expected
+                };
+                showDeletePreview(module, []);
+            });
+    }
+    
+    // 通用的删除预览函数
+    function showDeletePreview(module, subFunctions) {
+        // 生成预览内容
+        let previewHtml = '<div class="delete-preview">';
+        previewHtml += '<h5 class="text-danger mb-3"><i class="bi bi-exclamation-triangle"></i> 删除预览</h5>';
+        
+        // 模块信息
+        previewHtml += '<div class="card mb-3">';
+        previewHtml += '<div class="card-header bg-danger text-white"><strong>将要删除的模块</strong></div>';
+        previewHtml += '<div class="card-body">';
+        previewHtml += '<table class="table table-sm table-bordered mb-0">';
+        previewHtml += '<tr><th width="30%">模块名称</th><td>' + escapeHtml(module.module_name || '') + '</td></tr>';
+        previewHtml += '<tr><th>模块代码</th><td><code>' + escapeHtml(module.module_code || '') + '</code></td></tr>';
+        previewHtml += '<tr><th>分类</th><td>' + escapeHtml(module.category_name || '') + '</td></tr>';
+        previewHtml += '<tr><th>文件路径</th><td>' + escapeHtml(module.file_path || '') + '</td></tr>';
+        previewHtml += '<tr><th>期望工作量</th><td><strong class="text-primary">' + parseFloat(module.expected || 0).toFixed(2) + ' 人天</strong></td></tr>';
+        previewHtml += '</table>';
+        previewHtml += '</div></div>';
+        
+        // 子功能列表
+        if (subFunctions && subFunctions.length > 0) {
+            previewHtml += '<div class="alert alert-warning">';
+            previewHtml += '<strong><i class="bi bi-exclamation-triangle"></i> 警告：</strong>该模块下有 <strong>' + subFunctions.length + '</strong> 个子功能，删除模块将同时删除所有子功能！';
+            previewHtml += '</div>';
+            
+            previewHtml += '<div class="card">';
+            previewHtml += '<div class="card-header bg-warning"><strong>将要删除的子功能 (' + subFunctions.length + ' 个)</strong></div>';
+            previewHtml += '<div class="card-body" style="max-height: 300px; overflow-y: auto;">';
+            previewHtml += '<table class="table table-sm table-bordered table-hover mb-0">';
+            previewHtml += '<thead class="table-light"><tr>';
+            previewHtml += '<th width="5%">序号</th><th>功能名称</th><th>功能代码</th><th>期望值</th>';
+            previewHtml += '</tr></thead><tbody>';
+            
+            subFunctions.forEach(function(sf, index) {
+                previewHtml += '<tr>';
+                previewHtml += '<td>' + (index + 1) + '</td>';
+                previewHtml += '<td>' + escapeHtml(sf.function_name || '') + '</td>';
+                previewHtml += '<td><code>' + escapeHtml(sf.function_code || '') + '</code></td>';
+                previewHtml += '<td>' + parseFloat(sf.expected || 0).toFixed(2) + ' 人天</td>';
+                previewHtml += '</tr>';
+            });
+            
+            previewHtml += '</tbody></table>';
+            previewHtml += '</div></div>';
+        } else {
+            previewHtml += '<div class="alert alert-info">该模块下没有子功能。</div>';
+        }
+        
+        previewHtml += '<div class="alert alert-danger mt-3">';
+        previewHtml += '<strong><i class="bi bi-exclamation-circle"></i> 重要提示：</strong>此操作不可恢复，请谨慎操作！';
+        previewHtml += '</div>';
+        previewHtml += '</div>';
+        
+        // 创建模态框
+        const modalHtml = `
+            <div class="modal fade" id="deletePreviewModal" tabindex="-1" aria-labelledby="deletePreviewModalLabel" aria-hidden="true">
+                <div class="modal-dialog modal-lg modal-dialog-scrollable">
+                    <div class="modal-content">
+                        <div class="modal-header bg-danger text-white">
+                            <h5 class="modal-title" id="deletePreviewModalLabel">
+                                <i class="bi bi-exclamation-triangle"></i> 确认删除模块
+                            </h5>
+                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body">
+                            ${previewHtml}
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                            <button type="button" class="btn btn-danger" id="confirmDeleteBtn" onclick="confirmDeleteModule('${module.module_code}')">
+                                <i class="bi bi-trash"></i> 确认删除
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+        
+        // 移除旧的模态框（如果存在）
+        const oldModal = document.getElementById('deletePreviewModal');
+        if (oldModal) {
+            oldModal.remove();
+        }
+        
+        // 添加新模态框
+        document.body.insertAdjacentHTML('beforeend', modalHtml);
+        
+        // 显示模态框
+        const modal = new bootstrap.Modal(document.getElementById('deletePreviewModal'));
+        modal.show();
+        
+        // 模态框关闭时清理
+        document.getElementById('deletePreviewModal').addEventListener('hidden.bs.modal', function() {
+            this.remove();
+        });
+    }
+    
+    function confirmDeleteModule(moduleCode) {
+        // 第一次确认
+        if (!confirm('这是第一次确认：\n\n确定要删除此模块吗？\n\n点击"确定"后将进行第二次确认。')) {
+            return;
+        }
+        
+        // 第二次确认
+        if (!confirm('这是第二次确认：\n\n您真的要删除此模块吗？\n\n此操作不可恢复！\n\n点击"确定"将立即删除模块。')) {
+            return;
+        }
+        
+        // 创建表单并提交
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = '/module/' + encodeURIComponent(moduleCode) + '/delete';
+        
+        // 添加 CSRF token（如果有）
+        const csrfToken = document.querySelector('meta[name="csrf-token"]');
+        if (csrfToken) {
+            const csrfInput = document.createElement('input');
+            csrfInput.type = 'hidden';
+            csrfInput.name = 'csrf_token';
+            csrfInput.value = csrfToken.getAttribute('content');
+            form.appendChild(csrfInput);
+        }
+        
+        document.body.appendChild(form);
+        form.submit();
+    }
+    
+    function escapeHtml(text) {
+        if (text === null || text === undefined) {
+            return '';
+        }
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+</script>
+{% endblock %}
+

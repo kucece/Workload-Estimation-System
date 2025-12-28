@@ -1,0 +1,583 @@
+{% extends "base.html" %}
+
+{% block title %}{% if module %}编辑{% else %}新建{% endif %}模块 - 工作量估算管理系统{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">{% if module %}编辑模块{% else %}新建模块{% endif %}</h5>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{% if module %}{{ url_for('module_edit', module_code=module.module_code) }}{% else %}{{ url_for('module_new') }}{% endif %}">
+                    <div class="mb-3">
+                        <label class="form-label">分类 *</label>
+                        <select class="form-select" name="category_id" required>
+                            {% for cat in categories %}
+                            <option value="{{ cat.id }}" {% if module and module.category_id == cat.id %}selected{% endif %}>
+                                {{ cat.name }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">模块代码 *</label>
+                        <input type="text" class="form-control" name="module_code" 
+                               value="{{ module.module_code if module else '' }}" 
+                               {% if module %}readonly{% else %}required{% endif %}>
+                        <small class="form-text text-muted">例如: 01-basic-module</small>
+                    </div>
+                    {% if not module %}
+                    <div class="mb-3">
+                        <label class="form-label">需求描述 *</label>
+                        <textarea class="form-control" id="requirement_input" rows="4" 
+                                  placeholder="请输入模块需求描述，例如：&#10;需要开发一个用户管理模块，包括用户注册、登录、权限管理等功能。&#10;或者直接输入模块名称，例如：用户管理模块"></textarea>
+                        <small class="form-text text-muted">可以输入详细的需求描述，也可以只输入模块名称。点击"AI智能填充"可自动生成模块信息和子功能</small>
+                    </div>
+                    <div class="mb-3">
+                        <div class="btn-group w-100" role="group">
+                            <button type="button" class="btn btn-outline-primary" id="aiFillBtn" onclick="aiFillModule()">
+                                <i class="bi bi-magic"></i> AI智能填充
+                            </button>
+                            <button type="button" class="btn btn-primary" id="aiCreateBtn" onclick="aiCreateModule()">
+                                <i class="bi bi-check-circle"></i> AI直接创建
+                            </button>
+                        </div>
+                        <small class="form-text text-muted d-block mt-2">
+                            <strong>AI智能填充</strong>：生成内容并填充到表单，可手动调整后保存<br>
+                            <strong>AI直接创建</strong>：生成内容后直接创建模块和子功能，创建前会显示预览确认
+                        </small>
+                    </div>
+                    {% endif %}
+                    <div class="mb-3">
+                        <label class="form-label">模块名称 *</label>
+                        <input type="text" class="form-control" name="module_name" id="module_name"
+                               value="{{ module.module_name if module else '' }}" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">文件路径 *</label>
+                        <input type="text" class="form-control" name="file_path" 
+                               value="{{ module.file_path if module else '' }}" required>
+                        <small class="form-text text-muted">例如: desktop/01-basic-module.md</small>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">描述</label>
+                        <textarea class="form-control" name="description" rows="3">{{ module.description if module else '' }}</textarea>
+                    </div>
+                    <div class="row mb-3">
+                        <div class="col-md-3">
+                            <label class="form-label">乐观(O)</label>
+                            <input type="number" step="0.1" class="form-control" name="optimistic" 
+                                   value="{{ module.optimistic if module else '' }}" onchange="calculateExpected(this)">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">最可能(M)</label>
+                            <input type="number" step="0.1" class="form-control" name="most_likely" 
+                                   value="{{ module.most_likely if module else '' }}" onchange="calculateExpected(this)">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">悲观(P)</label>
+                            <input type="number" step="0.1" class="form-control" name="pessimistic" 
+                                   value="{{ module.pessimistic if module else '' }}" onchange="calculateExpected(this)">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">期望值(E)</label>
+                            <input type="number" step="0.1" class="form-control" name="expected" 
+                                   value="{{ module.expected if module else '' }}" id="expected" readonly>
+                        </div>
+                    </div>
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label">优先级</label>
+                            <select class="form-select" name="priority">
+                                <option value="P0" {% if module and module.priority == 'P0' %}selected{% endif %}>P0 - 最高</option>
+                                <option value="P1" {% if module and module.priority == 'P1' %}selected{% endif %}>P1 - 高</option>
+                                <option value="P2" {% if module and module.priority == 'P2' %}selected{% endif %}>P2 - 中</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">排序</label>
+                            <input type="number" class="form-control" name="sort_order" 
+                                   value="{{ module.sort_order if module else 0 }}">
+                        </div>
+                    </div>
+                    <div class="d-flex justify-content-between">
+                        <a href="{% if module %}{{ url_for('module_detail', module_code=module.module_code) }}{% else %}{{ url_for('index') }}{% endif %}" 
+                           class="btn btn-secondary">取消</a>
+                        <button type="submit" class="btn btn-primary">保存</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function calculateExpected(input) {
+        const form = input.closest('form');
+        const o = parseFloat(form.querySelector('[name="optimistic"]').value) || 0;
+        const m = parseFloat(form.querySelector('[name="most_likely"]').value) || 0;
+        const p = parseFloat(form.querySelector('[name="pessimistic"]').value) || 0;
+        const expected = (o + 4 * m + p) / 6;
+        form.querySelector('#expected').value = expected.toFixed(1);
+    }
+
+    async function aiFillModule() {
+        // 获取需求描述（开放性文本输入）
+        const requirementInput = document.getElementById('requirement_input');
+        const requirementText = requirementInput ? requirementInput.value.trim() : '';
+        
+        // 如果需求描述为空，尝试从模块名称获取
+        const moduleName = document.getElementById('module_name').value.trim();
+        
+        if (!requirementText && !moduleName) {
+            alert('请先输入需求描述或模块名称');
+            return;
+        }
+
+        const btn = document.getElementById('aiFillBtn');
+        const originalText = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> AI生成中...';
+
+        try {
+            // 获取分类名称（安全获取）
+            let categoryName = '';
+            const categorySelect = document.querySelector('[name="category_id"]');
+            if (categorySelect && categorySelect.options && categorySelect.selectedIndex >= 0) {
+                const selectedOption = categorySelect.options[categorySelect.selectedIndex];
+                if (selectedOption) {
+                    categoryName = selectedOption.text || selectedOption.textContent || '';
+                }
+            }
+            
+            // 获取描述（如果有）
+            const descriptionElement = document.querySelector('[name="description"]');
+            const description = descriptionElement ? descriptionElement.value.trim() : '';
+
+            // 调用API - 优先使用需求描述，如果没有则使用模块名称
+            const response = await fetch('/api/llm/generate-module', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    requirement_text: requirementText || moduleName,  // 开放性文本输入
+                    module_name: moduleName,  // 保留用于向后兼容
+                    module_description: description,
+                    category_name: categoryName
+                })
+            });
+
+            const result = await response.json();
+
+            if (result.success) {
+                const data = result.data;
+                const module = data.module;
+                const subFunctions = data.sub_functions || [];
+
+                // 填充模块信息
+                // 模块名称（如果LLM生成了，优先使用）
+                if (module.module_name) {
+                    document.querySelector('[name="module_name"]').value = module.module_name;
+                }
+                
+                // 模块代码（如果LLM生成了）
+                if (module.module_code) {
+                    document.querySelector('[name="module_code"]').value = module.module_code;
+                }
+                
+                // 文件路径（如果LLM生成了）
+                if (module.file_path) {
+                    document.querySelector('[name="file_path"]').value = module.file_path;
+                }
+                
+                // 描述
+                if (module.description) {
+                    document.querySelector('[name="description"]').value = module.description;
+                }
+                
+                // 工作量估算
+                if (module.optimistic !== undefined) {
+                    document.querySelector('[name="optimistic"]').value = module.optimistic;
+                }
+                if (module.most_likely !== undefined) {
+                    document.querySelector('[name="most_likely"]').value = module.most_likely;
+                }
+                if (module.pessimistic !== undefined) {
+                    document.querySelector('[name="pessimistic"]').value = module.pessimistic;
+                }
+                
+                // 优先级
+                if (module.priority) {
+                    document.querySelector('[name="priority"]').value = module.priority;
+                }
+
+                // 计算期望值
+                calculateExpected(document.querySelector('[name="optimistic"]'));
+
+                // 显示子功能信息（如果生成了子功能）
+                if (subFunctions.length > 0) {
+                    let message = `AI已生成模块信息！\n\n还生成了 ${subFunctions.length} 个子功能：\n`;
+                    subFunctions.forEach((sf, index) => {
+                        message += `${index + 1}. ${sf.function_name} (期望值: ${sf.expected || 0}人天)\n`;
+                    });
+                    message += '\n保存模块后，可以在模块详情页添加这些子功能。';
+                    alert(message);
+                    
+                    // 将子功能信息存储到sessionStorage，供后续使用
+                    sessionStorage.setItem('ai_generated_subfunctions', JSON.stringify(subFunctions));
+                } else {
+                    alert('AI已生成模块信息！');
+                }
+            } else {
+                alert('AI生成失败: ' + (result.message || '未知错误'));
+            }
+        } catch (error) {
+            console.error('AI填充错误:', error);
+            alert('AI填充失败: ' + error.message);
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = originalText;
+        }
+    }
+
+    async function aiCreateModule() {
+        // 获取需求描述（开放性文本输入）
+        const requirementInput = document.getElementById('requirement_input');
+        const requirementText = requirementInput ? requirementInput.value.trim() : '';
+        
+        // 如果需求描述为空，尝试从模块名称获取
+        const moduleName = document.getElementById('module_name').value.trim();
+        
+        if (!requirementText && !moduleName) {
+            alert('请先输入需求描述或模块名称');
+            return;
+        }
+
+        const btn = document.getElementById('aiCreateBtn');
+        const originalText = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> AI生成中...';
+
+        try {
+            // 获取分类名称（安全获取）
+            let categoryName = '';
+            const categorySelect = document.querySelector('[name="category_id"]');
+            if (categorySelect && categorySelect.options && categorySelect.selectedIndex >= 0) {
+                const selectedOption = categorySelect.options[categorySelect.selectedIndex];
+                if (selectedOption) {
+                    categoryName = selectedOption.text || selectedOption.textContent || '';
+                }
+            }
+            
+            // 获取分类ID
+            const categoryId = categorySelect ? categorySelect.value : '';
+            if (!categoryId) {
+                alert('请先选择分类');
+                btn.disabled = false;
+                btn.innerHTML = originalText;
+                return;
+            }
+            
+            // 获取描述（如果有）
+            const descriptionElement = document.querySelector('[name="description"]');
+            const description = descriptionElement ? descriptionElement.value.trim() : '';
+
+            // 调用API生成模块信息
+            const response = await fetch('/api/llm/generate-module', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    requirement_text: requirementText || moduleName,
+                    module_name: moduleName,
+                    module_description: description,
+                    category_name: categoryName
+                })
+            });
+
+            const result = await response.json();
+
+            if (result.success) {
+                const data = result.data;
+                const module = data.module;
+                const subFunctions = data.sub_functions || [];
+                
+                // 检查是否有重复警告
+                const duplicateCheck = data.duplicate_check || {};
+                if (duplicateCheck.has_duplicate && duplicateCheck.warnings && duplicateCheck.warnings.length > 0) {
+                    // 显示警告信息
+                    let warningMsg = '⚠️ 检测到可能的重复模块：\n\n';
+                    duplicateCheck.warnings.forEach(warning => {
+                        warningMsg += warning + '\n';
+                    });
+                    
+                    if (duplicateCheck.similar_modules && duplicateCheck.similar_modules.length > 0) {
+                        warningMsg += '\n相似模块列表：\n';
+                        duplicateCheck.similar_modules.forEach((similar, index) => {
+                            warningMsg += `${index + 1}. ${similar.module_name} (代码: ${similar.module_code}, 相似度: ${(similar.similarity * 100).toFixed(0)}%)\n`;
+                        });
+                    }
+                    
+                    warningMsg += '\n是否继续创建？';
+                    
+                    if (!confirm(warningMsg)) {
+                        btn.disabled = false;
+                        btn.innerHTML = originalText;
+                        return;
+                    }
+                }
+                
+                // 显示预览确认对话框
+                const previewHtml = generatePreviewHtml(module, subFunctions, categoryId, duplicateCheck);
+                showPreviewModal(previewHtml, module, subFunctions, categoryId);
+            } else {
+                alert('AI生成失败: ' + (result.message || '未知错误'));
+            }
+        } catch (error) {
+            console.error('AI创建错误:', error);
+            alert('AI创建失败: ' + error.message);
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = originalText;
+        }
+    }
+
+    function generatePreviewHtml(module, subFunctions, categoryId, duplicateCheck) {
+        let html = '<div class="preview-content">';
+        
+        // 显示重复检查警告（如果有）
+        if (duplicateCheck && duplicateCheck.has_duplicate) {
+            html += '<div class="alert alert-warning mb-3">';
+            html += '<h6 class="alert-heading">⚠️ 重复检查警告</h6>';
+            if (duplicateCheck.warnings && duplicateCheck.warnings.length > 0) {
+                html += '<ul class="mb-0">';
+                duplicateCheck.warnings.forEach(warning => {
+                    html += '<li>' + escapeHtml(warning) + '</li>';
+                });
+                html += '</ul>';
+            }
+            if (duplicateCheck.similar_modules && duplicateCheck.similar_modules.length > 0) {
+                html += '<hr><strong>相似模块：</strong><ul class="mb-0">';
+                duplicateCheck.similar_modules.forEach(similar => {
+                    html += `<li>${escapeHtml(similar.module_name)} (代码: ${escapeHtml(similar.module_code)}, 相似度: ${(similar.similarity * 100).toFixed(0)}%)</li>`;
+                });
+                html += '</ul>';
+            }
+            html += '</div>';
+        }
+        
+        // 模块信息预览（可编辑）
+        html += '<h5 class="mb-3">模块信息 <small class="text-muted">(可修改)</small></h5>';
+        html += '<table class="table table-bordered table-sm">';
+        html += '<tr><th width="30%">模块名称</th><td><input type="text" class="form-control form-control-sm" id="preview_module_name" value="' + escapeHtml(module.module_name || '') + '"></td></tr>';
+        html += '<tr><th>模块代码 <span class="text-danger">*</span></th><td><input type="text" class="form-control form-control-sm" id="preview_module_code" value="' + escapeHtml(module.module_code || '') + '" required></td></tr>';
+        html += '<tr><th>文件路径</th><td><input type="text" class="form-control form-control-sm" id="preview_file_path" value="' + escapeHtml(module.file_path || '') + '"></td></tr>';
+        html += '<tr><th>描述</th><td><textarea class="form-control form-control-sm" id="preview_description" rows="2">' + escapeHtml(module.description || '') + '</textarea></td></tr>';
+        html += '<tr><th>乐观(O)</th><td><input type="number" step="0.1" class="form-control form-control-sm" id="preview_optimistic" value="' + (module.optimistic || 0) + '"></td></tr>';
+        html += '<tr><th>最可能(M)</th><td><input type="number" step="0.1" class="form-control form-control-sm" id="preview_most_likely" value="' + (module.most_likely || 0) + '"></td></tr>';
+        html += '<tr><th>悲观(P)</th><td><input type="number" step="0.1" class="form-control form-control-sm" id="preview_pessimistic" value="' + (module.pessimistic || 0) + '"></td></tr>';
+        html += '<tr><th>期望值(E)</th><td><input type="number" step="0.1" class="form-control form-control-sm" id="preview_expected" value="' + (module.expected || 0) + '" readonly></td></tr>';
+        
+        // 优先级选择
+        const priorityP0 = module.priority === 'P0' ? 'selected' : '';
+        const priorityP1 = (module.priority === 'P1' || !module.priority) ? 'selected' : '';
+        const priorityP2 = module.priority === 'P2' ? 'selected' : '';
+        html += '<tr><th>优先级</th><td><select class="form-select form-select-sm" id="preview_priority"><option value="P0" ' + priorityP0 + '>P0 - 最高</option><option value="P1" ' + priorityP1 + '>P1 - 高</option><option value="P2" ' + priorityP2 + '>P2 - 中</option></select></td></tr>';
+        html += '</table>';
+        
+        // 子功能预览
+        if (subFunctions.length > 0) {
+            html += '<h5 class="mb-3 mt-4">子功能列表 (' + subFunctions.length + ' 个)</h5>';
+            html += '<div class="table-responsive" style="max-height: 400px; overflow-y: auto;">';
+            html += '<table class="table table-bordered table-sm table-hover">';
+            html += '<thead class="table-light sticky-top"><tr>';
+            html += '<th>序号</th><th>功能名称</th><th>功能代码</th><th>期望值</th><th>乐观</th><th>最可能</th><th>悲观</th>';
+            html += '</tr></thead><tbody>';
+            
+            subFunctions.forEach((sf, index) => {
+                html += '<tr>';
+                html += `<td>${index + 1}</td>`;
+                html += `<td>${escapeHtml(sf.function_name || '')}</td>`;
+                html += `<td>${escapeHtml(sf.function_code || '')}</td>`;
+                html += `<td>${sf.expected || 0}</td>`;
+                html += `<td>${sf.optimistic || 0}</td>`;
+                html += `<td>${sf.most_likely || 0}</td>`;
+                html += `<td>${sf.pessimistic || 0}</td>`;
+                html += '</tr>';
+            });
+            
+            html += '</tbody></table></div>';
+        } else {
+            html += '<p class="text-muted mt-3">未生成子功能</p>';
+        }
+        
+        html += '</div>';
+        return html;
+    }
+
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
+    function showPreviewModal(previewHtml, module, subFunctions, categoryId) {
+        // 创建模态框
+        const modalHtml = `
+            <div class="modal fade" id="previewModal" tabindex="-1" aria-labelledby="previewModalLabel" aria-hidden="true">
+                <div class="modal-dialog modal-lg modal-dialog-scrollable">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title" id="previewModalLabel">预览确认 - 即将创建模块和子功能</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body">
+                            ${previewHtml}
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                            <button type="button" class="btn btn-primary" id="confirmCreateBtn">确认创建</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+        
+        // 移除旧的模态框（如果存在）
+        const oldModal = document.getElementById('previewModal');
+        if (oldModal) {
+            oldModal.remove();
+        }
+        
+        // 添加新模态框
+        document.body.insertAdjacentHTML('beforeend', modalHtml);
+        
+        // 显示模态框
+        const modal = new bootstrap.Modal(document.getElementById('previewModal'));
+        modal.show();
+        
+        // 添加期望值自动计算（延迟执行，等DOM加载完成）
+        setTimeout(function() {
+            const oEl = document.getElementById('preview_optimistic');
+            const mEl = document.getElementById('preview_most_likely');
+            const pEl = document.getElementById('preview_pessimistic');
+            const eEl = document.getElementById('preview_expected');
+            
+            function calculatePreviewExpected() {
+                if (oEl && mEl && pEl && eEl) {
+                    const o = parseFloat(oEl.value || 0);
+                    const m = parseFloat(mEl.value || 0);
+                    const p = parseFloat(pEl.value || 0);
+                    const expected = (o + 4 * m + p) / 6;
+                    eEl.value = expected.toFixed(1);
+                }
+            }
+            
+            if (oEl) oEl.addEventListener('input', calculatePreviewExpected);
+            if (mEl) mEl.addEventListener('input', calculatePreviewExpected);
+            if (pEl) pEl.addEventListener('input', calculatePreviewExpected);
+        }, 100);
+        
+        // 确认创建按钮事件
+        document.getElementById('confirmCreateBtn').onclick = async function() {
+            const confirmBtn = this;
+            confirmBtn.disabled = true;
+            confirmBtn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> 创建中...';
+            
+            try {
+                // 从预览表单中获取修改后的值
+                const previewModuleCode = document.getElementById('preview_module_code')?.value.trim();
+                if (!previewModuleCode) {
+                    alert('模块代码不能为空');
+                    confirmBtn.disabled = false;
+                    confirmBtn.innerHTML = '确认创建';
+                    return;
+                }
+                
+                // 更新模块数据（使用预览表单中的值）
+                const updatedModule = {
+                    ...module,
+                    module_name: document.getElementById('preview_module_name')?.value.trim() || module.module_name,
+                    module_code: previewModuleCode,
+                    file_path: document.getElementById('preview_file_path')?.value.trim() || module.file_path,
+                    description: document.getElementById('preview_description')?.value.trim() || module.description,
+                    optimistic: parseFloat(document.getElementById('preview_optimistic')?.value || module.optimistic || 0),
+                    most_likely: parseFloat(document.getElementById('preview_most_likely')?.value || module.most_likely || 0),
+                    pessimistic: parseFloat(document.getElementById('preview_pessimistic')?.value || module.pessimistic || 0),
+                    priority: document.getElementById('preview_priority')?.value || module.priority || 'P1'
+                };
+                
+                // 重新计算期望值
+                const o = updatedModule.optimistic || 0;
+                const m = updatedModule.most_likely || 0;
+                const p = updatedModule.pessimistic || 0;
+                updatedModule.expected = (o + 4 * m + p) / 6;
+                
+                // 调用创建API
+                const createResponse = await fetch('/api/llm/create-module', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        category_id: categoryId,
+                        module: updatedModule,
+                        sub_functions: subFunctions
+                    })
+                });
+                
+                const createResult = await createResponse.json();
+                
+                if (createResult.success) {
+                    modal.hide();
+                    alert('模块和子功能创建成功！');
+                    // 跳转到模块详情页（使用更新后的模块代码）
+                    window.location.href = '/module/' + encodeURIComponent(updatedModule.module_code);
+                } else {
+                    // 显示详细的重复信息
+                    let errorMsg = '创建失败: ' + (createResult.message || '未知错误');
+                    if (createResult.duplicate_info) {
+                        errorMsg += '\n\n';
+                        if (createResult.duplicate_info.existing_module_code) {
+                            errorMsg += `已存在的模块：\n`;
+                            errorMsg += `  代码: ${createResult.duplicate_info.existing_module_code}\n`;
+                            errorMsg += `  名称: ${createResult.duplicate_info.existing_module_name}\n`;
+                            errorMsg += `  原因: ${createResult.duplicate_info.reason}\n`;
+                        }
+                        if (createResult.duplicate_info.similar_modules && createResult.duplicate_info.similar_modules.length > 0) {
+                            errorMsg += `\n相似模块列表：\n`;
+                            createResult.duplicate_info.similar_modules.forEach((similar, index) => {
+                                errorMsg += `${index + 1}. ${similar.module_name} (代码: ${similar.module_code}, 相似度: ${(similar.similarity * 100).toFixed(0)}%)\n`;
+                            });
+                        }
+                        if (createResult.duplicate_info.duplicate_subfunctions && createResult.duplicate_info.duplicate_subfunctions.length > 0) {
+                            errorMsg += `\n重复的子功能：\n`;
+                            createResult.duplicate_info.duplicate_subfunctions.forEach((dup, index) => {
+                                errorMsg += `${index + 1}. "${dup.new_function_name}" 与模块 "${dup.existing_module_name}" 中的 "${dup.existing_function_name}" 重复\n`;
+                            });
+                        }
+                    }
+                    alert(errorMsg);
+                    confirmBtn.disabled = false;
+                    confirmBtn.innerHTML = '确认创建';
+                }
+            } catch (error) {
+                console.error('创建错误:', error);
+                alert('创建失败: ' + error.message);
+                confirmBtn.disabled = false;
+                confirmBtn.innerHTML = '确认创建';
+            }
+        };
+        
+        // 模态框关闭时清理
+        document.getElementById('previewModal').addEventListener('hidden.bs.modal', function() {
+            this.remove();
+        });
+    }
+</script>
+{% endblock %}
+

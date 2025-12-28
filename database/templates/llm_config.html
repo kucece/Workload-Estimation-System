@@ -1,0 +1,459 @@
+{% extends "base.html" %}
+
+{% block title %}LLM配置 - 工作量估算管理系统{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-10">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">
+                    <i class="bi bi-gear"></i> LLM智能填充配置管理
+                </h5>
+                <button type="button" class="btn btn-primary btn-sm" onclick="showAddConfigModal()">
+                    <i class="bi bi-plus-circle"></i> 添加配置
+                </button>
+            </div>
+            <div class="card-body">
+                <div class="alert alert-info">
+                    <i class="bi bi-info-circle"></i>
+                    <strong>配置说明：</strong>
+                    <ul class="mb-0 mt-2">
+                        <li>可以配置多个LLM配置，方便在不同场景下切换使用</li>
+                        <li>当前激活的配置会显示绿色标识，系统将使用该配置进行LLM调用</li>
+                        <li>配置将保存到 <code>llm_config.json</code> 文件中</li>
+                        <li>支持OpenAI官方API和兼容OpenAI API格式的服务</li>
+                    </ul>
+                </div>
+
+                <!-- 配置列表 -->
+                <div id="configsList" class="mt-4">
+                    <div class="text-center">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">加载中...</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 添加/编辑配置模态框 -->
+<div class="modal fade" id="configModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="configModalTitle">添加配置</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="configForm">
+                    <input type="hidden" id="configId" name="config_id">
+                    <div class="mb-3">
+                        <label class="form-label">配置名称 *</label>
+                        <input type="text" class="form-control" id="configName" name="name" 
+                               placeholder="例如：OpenAI官方、本地Ollama、Azure OpenAI" required>
+                        <small class="form-text text-muted">为配置起一个便于识别的名称</small>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">API密钥 *</label>
+                        <input type="password" class="form-control" id="configApiKey" name="api_key" 
+                               placeholder="sk-..." required>
+                        <small class="form-text text-muted">您的OpenAI API密钥</small>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">API基础地址</label>
+                        <input type="text" class="form-control" id="configApiBase" name="api_base" 
+                               value="https://api.openai.com/v1" 
+                               placeholder="https://api.openai.com/v1">
+                        <small class="form-text text-muted">
+                            默认: <code>https://api.openai.com/v1</code><br>
+                            使用本地模型（如Ollama）时，可设置为: <code>http://localhost:11434/v1</code>
+                        </small>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">模型名称</label>
+                        <select class="form-select" id="configModelSelect" onchange="handleModelSelect()">
+                            <option value="gpt-3.5-turbo">gpt-3.5-turbo (推荐，成本低)</option>
+                            <option value="gpt-4">gpt-4 (质量高，成本高)</option>
+                            <option value="gpt-4-turbo">gpt-4-turbo</option>
+                            <option value="gpt-4o">gpt-4o</option>
+                            <option value="gpt-4o-mini">gpt-4o-mini</option>
+                            <option value="__custom__">自定义模型...</option>
+                        </select>
+                        <input type="text" class="form-control mt-2" id="configModelInput" 
+                               placeholder="输入自定义模型名称，如: llama2, mistral, codellama"
+                               style="display: none;">
+                        <small class="form-text text-muted">
+                            选择预设模型或选择"自定义模型"输入其他模型名称（如本地模型: llama2, mistral等）
+                        </small>
+                    </div>
+                    <div class="mb-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="setAsActive" name="set_as_active">
+                            <label class="form-check-label" for="setAsActive">
+                                添加后立即切换为此配置
+                            </label>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-outline-info" onclick="testConfigInModal()">
+                    <i class="bi bi-check-circle"></i> 测试配置
+                </button>
+                <button type="button" class="btn btn-primary" onclick="saveConfig()">
+                    <i class="bi bi-save"></i> 保存
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let configs = [];
+    let activeConfigId = null;
+
+    // 页面加载时获取配置列表
+    document.addEventListener('DOMContentLoaded', function() {
+        loadConfigs();
+    });
+
+    // 加载配置列表
+    async function loadConfigs() {
+        try {
+            const response = await fetch('/api/llm/configs');
+            const result = await response.json();
+            
+            if (result.success) {
+                configs = result.configs || [];
+                activeConfigId = result.active_config_id;
+                renderConfigsList();
+            } else {
+                showAlert('获取配置列表失败: ' + (result.message || '未知错误'), 'danger');
+            }
+        } catch (error) {
+            console.error('加载配置失败:', error);
+            showAlert('加载配置失败: ' + error.message, 'danger');
+        }
+    }
+
+    // 渲染配置列表
+    function renderConfigsList() {
+        const container = document.getElementById('configsList');
+        
+        if (configs.length === 0) {
+            container.innerHTML = `
+                <div class="alert alert-warning text-center">
+                    <i class="bi bi-exclamation-triangle"></i>
+                    暂无配置，请点击"添加配置"按钮创建第一个配置
+                </div>
+            `;
+            return;
+        }
+
+        let html = '<div class="row">';
+        configs.forEach(config => {
+            const isActive = config.id === activeConfigId;
+            html += `
+                <div class="col-md-6 mb-3">
+                    <div class="card ${isActive ? 'border-success' : ''}" style="height: 100%;">
+                        <div class="card-header d-flex justify-content-between align-items-center ${isActive ? 'bg-success text-white' : ''}">
+                            <div>
+                                <strong>${escapeHtml(config.name)}</strong>
+                                ${isActive ? '<span class="badge bg-light text-success ms-2">当前激活</span>' : ''}
+                            </div>
+                            <div>
+                                ${!isActive ? `<button class="btn btn-sm btn-success me-1" onclick="activateConfig('${config.id}')" title="切换到此配置">
+                                    <i class="bi bi-check-circle"></i>
+                                </button>` : ''}
+                                <button class="btn btn-sm btn-outline-primary me-1" onclick="editConfig('${config.id}')" title="编辑">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                                <button class="btn btn-sm btn-outline-danger" onclick="deleteConfig('${config.id}')" title="删除">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <p class="mb-2"><strong>API密钥:</strong> <code>${escapeHtml(config.api_key)}</code></p>
+                            <p class="mb-2"><strong>API地址:</strong> <code>${escapeHtml(config.api_base)}</code></p>
+                            <p class="mb-0"><strong>模型:</strong> <code>${escapeHtml(config.model)}</code></p>
+                        </div>
+                    </div>
+                </div>
+            `;
+        });
+        html += '</div>';
+        container.innerHTML = html;
+    }
+
+    // 显示添加配置模态框
+    function showAddConfigModal() {
+        document.getElementById('configModalTitle').textContent = '添加配置';
+        document.getElementById('configForm').reset();
+        document.getElementById('configId').value = '';
+        document.getElementById('configApiBase').value = 'https://api.openai.com/v1';
+        document.getElementById('configModelSelect').value = 'gpt-3.5-turbo';
+        document.getElementById('configModelInput').style.display = 'none';
+        document.getElementById('setAsActive').checked = false;
+        const modal = new bootstrap.Modal(document.getElementById('configModal'));
+        modal.show();
+    }
+
+    // 编辑配置
+    function editConfig(configId) {
+        const config = configs.find(c => c.id === configId);
+        if (!config) return;
+
+        document.getElementById('configModalTitle').textContent = '编辑配置';
+        document.getElementById('configId').value = config.id;
+        document.getElementById('configName').value = config.name;
+        document.getElementById('configApiKey').value = config.api_key.includes('****') ? '' : config.api_key;
+        document.getElementById('configApiBase').value = config.api_base;
+        
+        // 判断是否为预设模型
+        const presetModels = ['gpt-3.5-turbo', 'gpt-4', 'gpt-4-turbo', 'gpt-4o', 'gpt-4o-mini'];
+        if (presetModels.includes(config.model)) {
+            document.getElementById('configModelSelect').value = config.model;
+            document.getElementById('configModelInput').style.display = 'none';
+        } else {
+            document.getElementById('configModelSelect').value = '__custom__';
+            document.getElementById('configModelInput').value = config.model;
+            document.getElementById('configModelInput').style.display = 'block';
+        }
+        
+        document.getElementById('setAsActive').style.display = 'none';
+        
+        const modal = new bootstrap.Modal(document.getElementById('configModal'));
+        modal.show();
+    }
+
+    // 保存配置
+    async function saveConfig() {
+        const form = document.getElementById('configForm');
+        const configId = document.getElementById('configId').value;
+        const name = document.getElementById('configName').value.trim();
+        const apiKey = document.getElementById('configApiKey').value.trim();
+        const apiBase = document.getElementById('configApiBase').value.trim() || 'https://api.openai.com/v1';
+        
+        // 获取模型值
+        const modelSelect = document.getElementById('configModelSelect');
+        const modelInput = document.getElementById('configModelInput');
+        let model = 'gpt-3.5-turbo';
+        if (modelSelect.value === '__custom__') {
+            model = modelInput.value.trim() || 'gpt-3.5-turbo';
+        } else {
+            model = modelSelect.value;
+        }
+
+        if (!name) {
+            alert('请输入配置名称');
+            return;
+        }
+
+        if (!apiKey) {
+            alert('请输入API密钥');
+            return;
+        }
+
+        try {
+            let response;
+            if (configId) {
+                // 更新配置
+                response = await fetch(`/api/llm/configs/${configId}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        name: name,
+                        api_key: apiKey,
+                        api_base: apiBase,
+                        model: model
+                    })
+                });
+            } else {
+                // 添加配置
+                const setAsActive = document.getElementById('setAsActive').checked;
+                response = await fetch('/api/llm/configs', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        name: name,
+                        api_key: apiKey,
+                        api_base: apiBase,
+                        model: model,
+                        set_as_active: setAsActive
+                    })
+                });
+            }
+
+            const result = await response.json();
+            if (result.success) {
+                bootstrap.Modal.getInstance(document.getElementById('configModal')).hide();
+                showAlert(result.message || '保存成功', 'success');
+                loadConfigs();
+            } else {
+                alert('保存失败: ' + (result.message || '未知错误'));
+            }
+        } catch (error) {
+            console.error('保存配置失败:', error);
+            alert('保存失败: ' + error.message);
+        }
+    }
+
+    // 删除配置
+    async function deleteConfig(configId) {
+        const config = configs.find(c => c.id === configId);
+        if (!config) return;
+
+        if (!confirm(`确定要删除配置"${config.name}"吗？`)) {
+            return;
+        }
+
+        try {
+            const response = await fetch(`/api/llm/configs/${configId}`, {
+                method: 'DELETE'
+            });
+
+            const result = await response.json();
+            if (result.success) {
+                showAlert(result.message || '删除成功', 'success');
+                loadConfigs();
+            } else {
+                alert('删除失败: ' + (result.message || '未知错误'));
+            }
+        } catch (error) {
+            console.error('删除配置失败:', error);
+            alert('删除失败: ' + error.message);
+        }
+    }
+
+    // 激活配置
+    async function activateConfig(configId) {
+        try {
+            const response = await fetch(`/api/llm/configs/${configId}/activate`, {
+                method: 'POST'
+            });
+
+            const result = await response.json();
+            if (result.success) {
+                showAlert(result.message || '切换成功', 'success');
+                loadConfigs();
+            } else {
+                alert('切换失败: ' + (result.message || '未知错误'));
+            }
+        } catch (error) {
+            console.error('切换配置失败:', error);
+            alert('切换失败: ' + error.message);
+        }
+    }
+
+    // 测试配置（在模态框中）
+    async function testConfigInModal() {
+        const apiKey = document.getElementById('configApiKey').value.trim();
+        const apiBase = document.getElementById('configApiBase').value.trim() || 'https://api.openai.com/v1';
+        
+        const modelSelect = document.getElementById('configModelSelect');
+        const modelInput = document.getElementById('configModelInput');
+        let model = 'gpt-3.5-turbo';
+        if (modelSelect.value === '__custom__') {
+            model = modelInput.value.trim() || 'gpt-3.5-turbo';
+        } else {
+            model = modelSelect.value;
+        }
+
+        if (!apiKey) {
+            alert('请先填写API密钥');
+            return;
+        }
+
+        // 临时保存配置进行测试
+        try {
+            const response = await fetch('/api/llm/config', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    api_key: apiKey,
+                    api_base: apiBase,
+                    model: model
+                })
+            });
+
+            const result = await response.json();
+
+            if (result.success) {
+                // 测试API调用
+                const testResponse = await fetch('/api/llm/generate-module', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        module_name: '测试模块'
+                    })
+                });
+
+                const testResult = await testResponse.json();
+
+                if (testResult.success) {
+                    alert('✓ 配置测试成功！LLM服务可以正常使用。');
+                } else {
+                    alert('配置已保存，但测试调用失败: ' + (testResult.message || '未知错误'));
+                }
+            } else {
+                alert('配置保存失败: ' + (result.message || '未知错误'));
+            }
+        } catch (error) {
+            console.error('测试错误:', error);
+            alert('测试失败: ' + error.message);
+        }
+    }
+
+    // 处理模型选择
+    function handleModelSelect() {
+        const select = document.getElementById('configModelSelect');
+        const input = document.getElementById('configModelInput');
+        
+        if (select.value === '__custom__') {
+            input.style.display = 'block';
+            input.required = true;
+            input.focus();
+        } else {
+            input.style.display = 'none';
+            input.required = false;
+            input.value = select.value;
+        }
+    }
+
+    // 显示提示消息
+    function showAlert(message, type = 'info') {
+        const alertDiv = document.createElement('div');
+        alertDiv.className = `alert alert-${type} alert-dismissible fade show`;
+        alertDiv.innerHTML = `
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        `;
+        const cardBody = document.querySelector('.card-body');
+        cardBody.insertBefore(alertDiv, cardBody.firstChild);
+        
+        setTimeout(() => {
+            alertDiv.remove();
+        }, 3000);
+    }
+
+    // HTML转义
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,941 @@
+{% extends "base.html" %}
+
+{% block title %}系统帮助说明 - 工作量估算管理系统{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="row">
+        <div class="col-12">
+            <div class="card shadow-sm mb-4">
+                <div class="card-header bg-primary text-white">
+                    <h2 class="mb-0">
+                        <i class="bi bi-question-circle"></i> 系统帮助说明
+                    </h2>
+                </div>
+                <div class="card-body">
+                    <!-- 系统概述 -->
+                    <section class="mb-5">
+                        <h3 class="text-primary border-bottom pb-2">
+                            <i class="bi bi-info-circle"></i> 系统概述
+                        </h3>
+                        <p class="lead">工作量估算管理系统是一个用于管理和评估软件开发工作量的Web应用系统。</p>
+                        <div class="row mt-3">
+                            <div class="col-md-4 mb-3">
+                                <div class="card h-100 border-primary">
+                                    <div class="card-body text-center">
+                                        <i class="bi bi-clipboard-data fs-1 text-primary"></i>
+                                        <h5 class="mt-3">模块管理</h5>
+                                        <p class="text-muted">支持创建、编辑、删除模块，按分类组织管理</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4 mb-3">
+                                <div class="card h-100 border-success">
+                                    <div class="card-body text-center">
+                                        <i class="bi bi-graph-up fs-1 text-success"></i>
+                                        <h5 class="mt-3">工作量评估</h5>
+                                        <p class="text-muted">使用三点估算法自动计算期望工作量</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4 mb-3">
+                                <div class="card h-100 border-info">
+                                    <div class="card-body text-center">
+                                        <i class="bi bi-robot fs-1 text-info"></i>
+                                        <h5 class="mt-3">AI智能填充</h5>
+                                        <p class="text-muted">集成LLM自动生成模块和子功能信息</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- 主要功能 -->
+                    <section class="mb-5">
+                        <h3 class="text-primary border-bottom pb-2">
+                            <i class="bi bi-list-check"></i> 主要功能说明
+                        </h3>
+                        
+                        <div class="accordion" id="functionAccordion">
+                            <!-- 1. 首页模块列表 -->
+                            <div class="accordion-item">
+                                <h2 class="accordion-header" id="heading1">
+                                    <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#collapse1">
+                                        <i class="bi bi-house me-2"></i> 1. 首页（模块列表）
+                                    </button>
+                                </h2>
+                                <div id="collapse1" class="accordion-collapse collapse show" data-bs-parent="#functionAccordion">
+                                    <div class="accordion-body">
+                                        <ul>
+                                            <li><strong>统计卡片</strong>：显示总模块数、总工作量、总子功能数等关键指标</li>
+                                            <li><strong>分类展示</strong>：按桌面端、移动端、公共模块等分类显示模块</li>
+                                            <li><strong>快速操作</strong>：
+                                                <ul>
+                                                    <li>点击模块卡片可查看模块详情</li>
+                                                    <li>点击"新建模块"按钮创建新模块</li>
+                                                    <li>点击"下载markdown文件"按钮下载Markdown文档（单个文件）或压缩包（多个文件）</li>
+                                                </ul>
+                                            </li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 2. 模块管理 -->
+                            <div class="accordion-item">
+                                <h2 class="accordion-header" id="heading2">
+                                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapse2">
+                                        <i class="bi bi-box me-2"></i> 2. 模块管理
+                                    </button>
+                                </h2>
+                                <div id="collapse2" class="accordion-collapse collapse" data-bs-parent="#functionAccordion">
+                                    <div class="accordion-body">
+                                        <h5>新建/编辑模块</h5>
+                                        <ul>
+                                            <li><strong>基本信息</strong>：分类、模块代码、模块名称、文件路径</li>
+                                            <li><strong>工作量估算</strong>：使用三点估算法
+                                                <ul>
+                                                    <li>乐观值(O)：最理想情况下所需工作量</li>
+                                                    <li>最可能值(M)：正常情况下所需工作量</li>
+                                                    <li>悲观值(P)：最坏情况下所需工作量</li>
+                                                    <li>期望值(E)：系统自动计算，公式为 <code>E = (O + 4M + P) / 6</code></li>
+                                                </ul>
+                                            </li>
+                                            <li><strong>其他信息</strong>：描述、优先级、排序等</li>
+                                            <li><strong>AI智能填充</strong>：点击"AI智能填充"按钮，系统会根据模块名称自动生成描述和工作量估算</li>
+                                        </ul>
+                                        <h5 class="mt-3">模块详情页</h5>
+                                        <ul>
+                                            <li>查看模块的完整信息</li>
+                                            <li>管理模块下的所有子功能（添加、编辑、删除）</li>
+                                            <li>编辑或删除模块</li>
+                                            <li>查看工作量展示和评估表格</li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 3. 子功能管理 -->
+                            <div class="accordion-item">
+                                <h2 class="accordion-header" id="heading3">
+                                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapse3">
+                                        <i class="bi bi-list-task me-2"></i> 3. 子功能管理
+                                    </button>
+                                </h2>
+                                <div id="collapse3" class="accordion-collapse collapse" data-bs-parent="#functionAccordion">
+                                    <div class="accordion-body">
+                                        <ul>
+                                            <li><strong>功能信息</strong>：功能名称、功能代码</li>
+                                            <li><strong>工作量估算</strong>：同样使用三点估算法，自动计算期望值</li>
+                                            <li><strong>详细信息</strong>：
+                                                <ul>
+                                                    <li>功能概述：功能的简要说明</li>
+                                                    <li>工作内容：具体需要完成的工作项</li>
+                                                    <li>技术要点：涉及的技术难点和要点</li>
+                                                    <li>风险点：可能存在的风险和应对措施</li>
+                                                </ul>
+                                            </li>
+                                            <li><strong>AI智能填充</strong>：点击"AI填充"按钮，系统会根据功能名称自动生成详细信息和工作量估算</li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 4. 工作量展示 -->
+                            <div class="accordion-item">
+                                <h2 class="accordion-header" id="heading4">
+                                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapse4">
+                                        <i class="bi bi-graph-up me-2"></i> 4. 工作量展示
+                                    </button>
+                                </h2>
+                                <div id="collapse4" class="accordion-collapse collapse" data-bs-parent="#functionAccordion">
+                                    <div class="accordion-body">
+                                        <ul>
+                                            <li><strong>Markdown预览</strong>：以Markdown格式展示所有模块和子功能的工作量信息</li>
+                                            <li><strong>分类统计</strong>：按分类汇总工作量，显示总模块数、总子功能数、总工作量等关键指标</li>
+                                            <li><strong>详细信息</strong>：展示每个模块和子功能的完整信息，包括描述、工作量估算、技术要点等</li>
+                                            <li><strong>数据导出</strong>：
+                                                <ul>
+                                                    <li><strong>复制Markdown</strong>：一键复制Markdown内容到剪贴板</li>
+                                                    <li><strong>下载Markdown</strong>：下载Markdown格式的工作量报告文件</li>
+                                                    <li><strong>下载Word</strong>：导出格式化的Word文档（.docx格式），包含完整的报告内容</li>
+                                                </ul>
+                                            </li>
+                                        </ul>
+                                        
+                                        <h5 class="mt-3">Word导出功能</h5>
+                                        <p>Word导出功能可以生成专业的工作量估算报告文档，适合用于正式汇报和文档归档。</p>
+                                        
+                                        <div class="alert alert-info">
+                                            <strong><i class="bi bi-info-circle"></i> Word文档包含的内容：</strong>
+                                            <ul class="mb-0 mt-2">
+                                                <li><strong>报告标题</strong>：系统名称和工作量估算报告标题，包含生成时间</li>
+                                                <li><strong>估算方法说明</strong>：三点估计法的详细说明和计算公式</li>
+                                                <li><strong>统计汇总</strong>：总模块数、总子功能数、总工作量等统计信息表格</li>
+                                                <li><strong>分类详情</strong>：按分类展示所有模块，包括：
+                                                    <ul>
+                                                        <li>模块汇总表格（包含O、M、P、E值和优先级）</li>
+                                                        <li>每个模块的详细信息（模块代码、描述、文件路径等）</li>
+                                                        <li>每个模块下的所有子功能详情（功能概述、工作内容、技术要点、风险点等）</li>
+                                                    </ul>
+                                                </li>
+                                            </ul>
+                                        </div>
+                                        
+                                        <h6 class="mt-3">使用方法：</h6>
+                                        <ol>
+                                            <li>进入"工作量展示"页面</li>
+                                            <li>点击右上角的<strong>"下载Word"</strong>按钮</li>
+                                            <li>系统会自动生成Word文档并开始下载</li>
+                                            <li>文档文件名格式：<code>{系统名称}_工作量估算报告_{时间戳}.docx</code></li>
+                                        </ol>
+                                        
+                                        <div class="alert alert-warning mt-3">
+                                            <strong><i class="bi bi-exclamation-triangle"></i> 注意事项：</strong>
+                                            <ul class="mb-0 mt-2">
+                                                <li>需要安装<code>python-docx</code>库（通常已包含在requirements.txt中）</li>
+                                                <li>如果提示库未安装，请运行：<code>pip install python-docx</code></li>
+                                                <li>Word文档使用微软雅黑字体，确保在Windows系统上显示效果最佳</li>
+                                            </ul>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 5. 评估表格 -->
+                            <div class="accordion-item">
+                                <h2 class="accordion-header" id="heading5">
+                                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapse5">
+                                        <i class="bi bi-table me-2"></i> 5. 评估表格
+                                    </button>
+                                </h2>
+                                <div id="collapse5" class="accordion-collapse collapse" data-bs-parent="#functionAccordion">
+                                    <div class="accordion-body">
+                                        <ul>
+                                            <li><strong>表格视图</strong>：以表格形式展示所有模块和子功能的工作量数据</li>
+                                            <li><strong>数据导出</strong>：支持导出为Excel文件（.xlsx格式），包含模块汇总和子功能详情两个工作表</li>
+                                            <li><strong>统计汇总</strong>：自动计算总工作量、平均工作量等统计信息</li>
+                                        </ul>
+                                        <p class="mt-3 mb-0"><strong>提示：</strong>Excel导出适合进行数据分析和进一步处理，Word导出适合生成正式报告文档。两种格式可以根据不同需求选择使用。</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 6. 拓扑排序 -->
+                            <div class="accordion-item">
+                                <h2 class="accordion-header" id="heading6">
+                                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapse6">
+                                        <i class="bi bi-diagram-3 me-2"></i> 6. 拓扑排序
+                                    </button>
+                                </h2>
+                                <div id="collapse6" class="accordion-collapse collapse" data-bs-parent="#functionAccordion">
+                                    <div class="accordion-body">
+                                        <p>拓扑排序功能用于根据模块间的依赖关系，确定功能开发的合理顺序。系统提供多种视图和智能排序功能。</p>
+                                        
+                                        <h5 class="mt-3">功能特性</h5>
+                                        <ul>
+                                            <li><strong>依赖关系管理</strong>：在模块详情页可以添加和管理模块之间的依赖关系</li>
+                                            <li><strong>自动排序</strong>：根据依赖关系自动计算开发顺序，确保先完成依赖项再开发被依赖的模块</li>
+                                            <li><strong>AI智能重排</strong>：使用AI分析模块信息、依赖关系、优先级和工作量，智能推荐最优开发顺序</li>
+                                        </ul>
+
+                                        <h5 class="mt-3">三种视图模式</h5>
+                                        <div class="row mt-2">
+                                            <div class="col-md-4 mb-3">
+                                                <div class="card h-100 border-primary">
+                                                    <div class="card-body">
+                                                        <h6 class="text-primary"><i class="bi bi-list-ul"></i> 列表视图</h6>
+                                                        <ul class="small mb-0">
+                                                            <li>以表格形式展示已排序和未排序的模块</li>
+                                                            <li>显示排序号、模块信息、分类、优先级和工作量</li>
+                                                            <li>快速查看开发顺序和模块状态</li>
+                                                        </ul>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-4 mb-3">
+                                                <div class="card h-100 border-info">
+                                                    <div class="card-body">
+                                                        <h6 class="text-info"><i class="bi bi-diagram-3"></i> 可视化视图</h6>
+                                                        <ul class="small mb-0">
+                                                            <li>使用网络图展示模块依赖关系</li>
+                                                            <li>不同颜色区分已排序、未排序和技术预研模块</li>
+                                                            <li>支持拖拽、缩放、平移等交互操作</li>
+                                                            <li>鼠标悬停查看模块详细信息</li>
+                                                        </ul>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-4 mb-3">
+                                                <div class="card h-100 border-success">
+                                                    <div class="card-body">
+                                                        <h6 class="text-success"><i class="bi bi-calendar-range"></i> 甘特图视图</h6>
+                                                        <ul class="small mb-0">
+                                                            <li>展示模块的开发排期时间线</li>
+                                                            <li>考虑依赖关系自动计算开始和结束时间</li>
+                                                            <li>显示T+N（从项目开始到模块开始的天数）</li>
+                                                            <li>支持设置项目开始日期</li>
+                                                        </ul>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <h5 class="mt-3">使用步骤</h5>
+                                        <ol>
+                                            <li><strong>添加依赖关系</strong>：在模块详情页，点击"添加依赖"按钮，选择依赖的模块或技术预研项</li>
+                                            <li><strong>查看排序</strong>：进入"拓扑排序"页面，系统会自动根据依赖关系计算开发顺序</li>
+                                            <li><strong>AI智能重排</strong>：
+                                                <ul>
+                                                    <li>点击"AI智能重排"按钮</li>
+                                                    <li>AI会分析所有模块的信息、依赖关系、优先级和工作量</li>
+                                                    <li>生成最优排序方案并显示分析说明</li>
+                                                    <li>检查排序结果后，点击"应用排序"更新所有模块的排序</li>
+                                                </ul>
+                                            </li>
+                                            <li><strong>切换视图</strong>：使用顶部的视图切换按钮，在列表、可视化和甘特图之间切换</li>
+                                            <li><strong>查看排期</strong>：在甘特图视图中，设置项目开始日期，查看每个模块的具体排期</li>
+                                        </ol>
+
+                                        <div class="alert alert-info mt-3">
+                                            <h6><i class="bi bi-lightbulb"></i> 使用技巧</h6>
+                                            <ul class="mb-0">
+                                                <li><strong>依赖关系类型</strong>：系统支持模块依赖和技术依赖两种类型，技术依赖用虚线表示</li>
+                                                <li><strong>可视化操作</strong>：在可视化视图中，可以拖拽节点调整布局，滚轮缩放，右键拖拽平移</li>
+                                                <li><strong>甘特图T+N</strong>：T+N表示从项目开始日期到模块开始日期的天数，帮助规划项目时间线</li>
+                                                <li><strong>优先级影响</strong>：AI重排会考虑模块优先级，高优先级模块会优先安排</li>
+                                                <li><strong>并行开发</strong>：无依赖关系的模块可以并行开发，系统会在甘特图中自动计算</li>
+                                            </ul>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 7. 系统管理 -->
+                            <div class="accordion-item">
+                                <h2 class="accordion-header" id="heading7">
+                                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapse7">
+                                        <i class="bi bi-server me-2"></i> 7. 系统管理
+                                    </button>
+                                </h2>
+                                <div id="collapse7" class="accordion-collapse collapse" data-bs-parent="#functionAccordion">
+                                    <div class="accordion-body">
+                                        <ul>
+                                            <li><strong>多系统支持</strong>：可以创建和管理多个系统项目，每个系统的数据相互隔离</li>
+                                            <li><strong>系统切换</strong>：在导航栏的"系统"下拉菜单中切换当前系统，切换后所有数据都会按系统进行隔离</li>
+                                            <li><strong>分类管理</strong>：管理模块分类（桌面端、移动端、公共模块等），用于对模块进行分类组织</li>
+                                            <li><strong>LLM配置</strong>：配置AI智能填充功能的API密钥和模型参数，支持多配置管理和切换
+                                                <ul>
+                                                    <li>可以配置多个LLM服务（如OpenAI官方、Azure OpenAI、本地Ollama等）</li>
+                                                    <li>可以在不同配置之间快速切换</li>
+                                                    <li>支持配置测试功能，验证配置是否正确</li>
+                                                </ul>
+                                            </li>
+                                            <li><strong>LLM日志</strong>：查看AI调用的历史记录和日志
+                                                <ul>
+                                                    <li>查看所有LLM API调用的详细信息</li>
+                                                    <li>支持按请求类型、系统、模块、状态等条件筛选</li>
+                                                    <li>可以查看完整的请求和响应内容，便于调试和优化</li>
+                                                </ul>
+                                            </li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- AI智能填充功能 -->
+                    <section class="mb-5">
+                        <h3 class="text-primary border-bottom pb-2">
+                            <i class="bi bi-robot"></i> AI智能填充功能
+                        </h3>
+                        <div class="alert alert-info">
+                            <h5><i class="bi bi-lightbulb"></i> 功能说明</h5>
+                            <p>系统集成了LLM（大语言模型）智能填充功能，可以大幅减少手动录入工作量评估信息的工作量。支持多种LLM服务（OpenAI官方、Azure OpenAI、本地Ollama等），并提供了多配置管理、工作量聊天、日志查看等高级功能。</p>
+                        </div>
+
+                        <h5 class="mt-4">主要功能特性</h5>
+                        <div class="row mt-2">
+                            <div class="col-md-3 mb-3">
+                                <div class="card h-100 border-primary">
+                                    <div class="card-body text-center">
+                                        <i class="bi bi-box-seam fs-1 text-primary"></i>
+                                        <h6 class="mt-2">模块智能填充</h6>
+                                        <p class="small text-muted mb-0">根据模块名称自动生成描述、工作量估算、子功能列表</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-3 mb-3">
+                                <div class="card h-100 border-success">
+                                    <div class="card-body text-center">
+                                        <i class="bi bi-list-task fs-1 text-success"></i>
+                                        <h6 class="mt-2">子功能智能填充</h6>
+                                        <p class="small text-muted mb-0">根据功能名称生成详细的工作内容、技术要点、风险点</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-3 mb-3">
+                                <div class="card h-100 border-info">
+                                    <div class="card-body text-center">
+                                        <i class="bi bi-chat-dots fs-1 text-info"></i>
+                                        <h6 class="mt-2">工作量聊天</h6>
+                                        <p class="small text-muted mb-0">通过对话方式评议和调整工作量估算，获得AI的建议</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-3 mb-3">
+                                <div class="card h-100 border-warning">
+                                    <div class="card-body text-center">
+                                        <i class="bi bi-gear-fill fs-1 text-warning"></i>
+                                        <h6 class="mt-2">多配置管理</h6>
+                                        <p class="small text-muted mb-0">支持配置多个LLM服务，方便在不同场景下切换使用</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <h5 class="mt-4">配置管理</h5>
+                        <div class="card mb-3">
+                            <div class="card-header bg-primary text-white">
+                                <strong><i class="bi bi-gear"></i> LLM配置管理</strong>
+                            </div>
+                            <div class="card-body">
+                                <p>系统支持多配置管理，可以配置多个LLM服务（如OpenAI官方、Azure OpenAI、本地Ollama等），并根据需要切换使用。</p>
+                                
+                                <h6 class="mt-3">添加配置步骤：</h6>
+                                <ol>
+                                    <li>在导航栏点击<strong>"系统" → "LLM配置"</strong></li>
+                                    <li>点击<strong>"添加配置"</strong>按钮</li>
+                                    <li>填写配置信息：
+                                        <ul>
+                                            <li><strong>配置名称</strong>：为配置起一个便于识别的名称（如"OpenAI官方"、"本地Ollama"）</li>
+                                            <li><strong>API密钥</strong>：LLM服务的API密钥</li>
+                                            <li><strong>API基础地址</strong>：
+                                                <ul>
+                                                    <li>OpenAI官方：<code>https://api.openai.com/v1</code>（默认）</li>
+                                                    <li>本地Ollama：<code>http://localhost:11434/v1</code></li>
+                                                    <li>Azure OpenAI：根据您的资源地址配置</li>
+                                                </ul>
+                                            </li>
+                                            <li><strong>模型名称</strong>：选择预设模型或输入自定义模型名称</li>
+                                        </ul>
+                                    </li>
+                                    <li>点击<strong>"测试配置"</strong>验证配置是否正确</li>
+                                    <li>可选：勾选<strong>"添加后立即切换为此配置"</strong></li>
+                                    <li>点击<strong>"保存"</strong></li>
+                                </ol>
+
+                                <h6 class="mt-3">配置管理操作：</h6>
+                                <ul>
+                                    <li><strong>切换配置</strong>：点击配置卡片上的<strong>"✓"</strong>按钮切换为当前使用的配置</li>
+                                    <li><strong>编辑配置</strong>：点击<strong>"编辑"</strong>按钮修改配置信息</li>
+                                    <li><strong>删除配置</strong>：点击<strong>"删除"</strong>按钮删除不需要的配置</li>
+                                </ul>
+
+                                <div class="alert alert-warning mt-3 mb-0">
+                                    <strong>提示：</strong>当前激活的配置会显示绿色边框和"当前激活"标识，系统将使用该配置进行所有LLM调用。
+                                </div>
+                            </div>
+                        </div>
+
+                        <h5 class="mt-4">使用方法</h5>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="card mb-3">
+                                    <div class="card-header bg-primary text-white">
+                                        <strong><i class="bi bi-box-seam"></i> 模块智能填充</strong>
+                                    </div>
+                                    <div class="card-body">
+                                        <ol>
+                                            <li>进入"新建模块"页面</li>
+                                            <li>填写<strong>模块名称</strong>（必填）</li>
+                                            <li>可选：填写<strong>描述</strong>和选择<strong>分类</strong>（有助于AI生成更准确的信息）</li>
+                                            <li>点击<strong>"AI智能填充"</strong>按钮</li>
+                                            <li>等待AI生成（通常3-10秒）</li>
+                                            <li>检查并调整生成的内容</li>
+                                            <li>保存模块</li>
+                                        </ol>
+                                        <div class="mt-2">
+                                            <strong>生成内容：</strong>
+                                            <ul class="mb-0">
+                                                <li>模块描述</li>
+                                                <li>乐观/最可能/悲观工作量估算</li>
+                                                <li>优先级建议</li>
+                                                <li>子功能列表建议</li>
+                                            </ul>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="card mb-3">
+                                    <div class="card-header bg-success text-white">
+                                        <strong><i class="bi bi-list-task"></i> 子功能智能填充</strong>
+                                    </div>
+                                    <div class="card-body">
+                                        <ol>
+                                            <li>在模块详情页，点击"添加子功能"</li>
+                                            <li>填写<strong>功能名称</strong>（必填）</li>
+                                            <li>点击<strong>"AI填充"</strong>按钮</li>
+                                            <li>等待AI生成（通常2-5秒）</li>
+                                            <li>检查并调整生成的内容</li>
+                                            <li>保存子功能</li>
+                                        </ol>
+                                        <div class="mt-2">
+                                            <strong>生成内容：</strong>
+                                            <ul class="mb-0">
+                                                <li>功能概述</li>
+                                                <li>具体工作内容（列表形式）</li>
+                                                <li>技术要点（列表形式）</li>
+                                                <li>风险点（列表形式）</li>
+                                                <li>乐观/最可能/悲观工作量估算</li>
+                                            </ul>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <h5 class="mt-4">工作量聊天功能</h5>
+                        <div class="card mb-3">
+                            <div class="card-header bg-info text-white">
+                                <strong><i class="bi bi-chat-dots"></i> 通过对话评议工作量</strong>
+                            </div>
+                            <div class="card-body">
+                                <p>工作量聊天功能允许您通过自然语言对话的方式，与AI讨论模块或子功能的工作量估算，获得AI的建议和调整理由。</p>
+                                
+                                <h6 class="mt-3">使用方法：</h6>
+                                <ol>
+                                    <li>在<strong>模块详情页</strong>或<strong>子功能列表</strong>中，点击<strong>"通过对话评议工作量"</strong>按钮</li>
+                                    <li>在聊天界面中，您可以：
+                                        <ul>
+                                            <li>询问工作量是否合理</li>
+                                            <li>请求AI分析工作量估算的依据</li>
+                                            <li>要求调整工作量估算并说明理由</li>
+                                            <li>讨论技术难点对工作量的影响</li>
+                                            <li>询问优化建议</li>
+                                        </ul>
+                                    </li>
+                                    <li>AI会根据当前的工作量信息和上下文，给出专业的建议和分析</li>
+                                    <li>如果对AI的建议满意，可以应用新的工作量估算</li>
+                                </ol>
+
+                                <div class="alert alert-info mt-3 mb-0">
+                                    <strong>提示：</strong>AI在分析时会考虑当前的工作内容、技术要点、风险点等信息，提供更有针对性的建议。
+                                </div>
+                            </div>
+                        </div>
+
+                        <h5 class="mt-4">LLM日志查看</h5>
+                        <div class="card mb-3">
+                            <div class="card-header bg-secondary text-white">
+                                <strong><i class="bi bi-journal-text"></i> 查看调用历史</strong>
+                            </div>
+                            <div class="card-body">
+                                <p>系统会记录所有LLM API调用的详细日志，方便您查看调用历史、调试问题和分析使用情况。</p>
+                                
+                                <h6 class="mt-3">查看日志：</h6>
+                                <ol>
+                                    <li>在导航栏点击<strong>"系统" → "LLM日志"</strong></li>
+                                    <li>日志列表会显示：
+                                        <ul>
+                                            <li>调用时间、请求类型（模块填充/子功能填充/工作量聊天等）</li>
+                                            <li>使用的模型和API地址</li>
+                                            <li>调用状态（成功/失败）</li>
+                                            <li>响应时间和Token使用量</li>
+                                        </ul>
+                                    </li>
+                                    <li>可以按请求类型、系统、模块、状态等条件筛选日志</li>
+                                    <li>点击日志条目可以查看详细信息：
+                                        <ul>
+                                            <li>完整的请求提示词和消息</li>
+                                            <li>LLM返回的原始内容</li>
+                                            <li>解析后的结构化数据</li>
+                                            <li>错误信息（如果有）</li>
+                                        </ul>
+                                    </li>
+                                </ol>
+
+                                <div class="alert alert-secondary mt-3 mb-0">
+                                    <strong>用途：</strong>日志功能可以帮助您了解AI的使用情况、调试配置问题、分析生成质量，以及优化提示词。
+                                </div>
+                            </div>
+                        </div>
+
+                        <h5 class="mt-4">支持的模型和服务</h5>
+                        <div class="card mb-3">
+                            <div class="card-body">
+                                <ul>
+                                    <li><strong>OpenAI官方模型</strong>：gpt-3.5-turbo、gpt-4、gpt-4-turbo、gpt-4o、gpt-4o-mini等</li>
+                                    <li><strong>Azure OpenAI</strong>：使用Azure部署的OpenAI模型</li>
+                                    <li><strong>本地部署模型</strong>：
+                                        <ul>
+                                            <li>Ollama（如llama2、mistral、codellama等）</li>
+                                            <li>其他兼容OpenAI API格式的服务</li>
+                                        </ul>
+                                    </li>
+                                </ul>
+                                <div class="alert alert-info mt-3 mb-0">
+                                    <strong>提示：</strong>使用本地模型（如Ollama）时，将API地址设置为<code>http://localhost:11434/v1</code>，模型名称填写本地模型的名称（如llama2）。
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="alert alert-warning mt-3">
+                            <strong><i class="bi bi-exclamation-triangle"></i> 注意事项：</strong>
+                            <ul class="mb-0 mt-2">
+                                <li>AI生成的内容仅供参考，请根据实际情况进行调整和验证</li>
+                                <li>使用LLM API会产生费用（本地模型除外），建议合理使用</li>
+                                <li>建议使用gpt-3.5-turbo模型以获得更好的成本效益</li>
+                                <li>如果API调用失败，请检查配置、网络连接和API密钥</li>
+                            </ul>
+                        </div>
+                    </section>
+
+                    <!-- 使用技巧 -->
+                    <section class="mb-5">
+                        <h3 class="text-primary border-bottom pb-2">
+                            <i class="bi bi-tips"></i> 使用技巧
+                        </h3>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="card mb-3">
+                                    <div class="card-body">
+                                        <h5><i class="bi bi-calculator text-primary"></i> 自动计算期望值</h5>
+                                        <p>在输入乐观(O)、最可能(M)、悲观(P)值时，系统会自动计算期望值：</p>
+                                        <code>期望值(E) = (O + 4M + P) / 6</code>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="card mb-3">
+                                    <div class="card-body">
+                                        <h5><i class="bi bi-arrow-repeat text-success"></i> 批量操作</h5>
+                                        <ul class="mb-0">
+                                            <li>可以快速添加多个子功能</li>
+                                            <li>支持编辑和删除操作</li>
+                                            <li>所有操作都有确认提示</li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="card mb-3">
+                                    <div class="card-body">
+                                        <h5><i class="bi bi-shield-check text-info"></i> 数据验证</h5>
+                                        <ul class="mb-0">
+                                            <li>必填字段会自动验证</li>
+                                            <li>数字字段支持小数</li>
+                                            <li>模块代码创建后不可修改</li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="card mb-3">
+                                    <div class="card-body">
+                                        <h5><i class="bi bi-download text-warning"></i> 下载markdown文件</h5>
+                                        <p class="mb-0">点击导航栏的"下载markdown文件"按钮，系统会自动生成并下载Markdown文档。如果只有一个文件则直接下载，如果有多个文件则打包成zip压缩包下载。</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="card mb-3">
+                                    <div class="card-body">
+                                        <h5><i class="bi bi-file-earmark-word text-success"></i> 数据导出格式</h5>
+                                        <ul class="mb-0">
+                                            <li><strong>Markdown</strong>：适合技术文档、版本控制</li>
+                                            <li><strong>Word</strong>：适合正式汇报、文档归档</li>
+                                            <li><strong>Excel</strong>：适合数据分析、数据处理</li>
+                                        </ul>
+                                        <p class="mb-0 mt-2"><small class="text-muted">在"工作量展示"页面可以导出Markdown和Word格式，在"评估表格"页面可以导出Excel格式。</small></p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- 常见问题 -->
+                    <section class="mb-5">
+                        <h3 class="text-primary border-bottom pb-2">
+                            <i class="bi bi-question-circle"></i> 常见问题
+                        </h3>
+                        <div class="accordion" id="faqAccordion">
+                            <div class="accordion-item">
+                                <h2 class="accordion-header" id="faq1">
+                                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faqCollapse1">
+                                        Q: 启动时提示数据库不存在？
+                                    </button>
+                                </h2>
+                                <div id="faqCollapse1" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                                    <div class="accordion-body">
+                                        <strong>A:</strong> 运行 <code>python init_db.py</code> 初始化数据库。
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="accordion-item">
+                                <h2 class="accordion-header" id="faq2">
+                                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faqCollapse2">
+                                        Q: 如何导入现有数据？
+                                    </button>
+                                </h2>
+                                <div id="faqCollapse2" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                                    <div class="accordion-body">
+                                        <strong>A:</strong> 可以通过以下方式导入数据：
+                                        <ul>
+                                            <li>在Web界面中手动添加</li>
+                                            <li>使用 <code>import_sample_data.py</code> 导入示例数据</li>
+                                            <li>使用 <code>import_from_markdown.py</code> 从Markdown文件导入</li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="accordion-item">
+                                <h2 class="accordion-header" id="faq3">
+                                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faqCollapse3">
+                                        Q: 生成的MD文件在哪里？
+                                    </button>
+                                </h2>
+                                <div id="faqCollapse3" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                                    <div class="accordion-body">
+                                        <strong>A:</strong> 在项目根目录（work-cal文件夹）下，保持原有的文件结构。
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="accordion-item">
+                                <h2 class="accordion-header" id="faq4">
+                                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faqCollapse4">
+                                        Q: 如何修改端口？
+                                    </button>
+                                </h2>
+                                <div id="faqCollapse4" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                                    <div class="accordion-body">
+                                        <strong>A:</strong> 编辑 <code>app.py</code> 文件，修改最后一行：
+                                        <pre><code>app.run(debug=True, host='0.0.0.0', port=5000)  # 修改port参数</code></pre>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="accordion-item">
+                                <h2 class="accordion-header" id="faq5">
+                                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faqCollapse5">
+                                        Q: AI智能填充功能如何使用？
+                                    </button>
+                                </h2>
+                                <div id="faqCollapse5" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                                    <div class="accordion-body">
+                                        <strong>A:</strong> 
+                                        <ol>
+                                            <li>首先在"系统" → "LLM配置"中配置API密钥（支持多配置管理，可以配置多个LLM服务）</li>
+                                            <li>在新建模块时，填写模块名称后点击"AI智能填充"按钮，系统会自动生成模块描述、工作量估算等</li>
+                                            <li>在添加子功能时，填写功能名称后点击"AI填充"按钮，系统会自动生成工作内容、技术要点、风险点等</li>
+                                            <li>等待AI生成内容（通常需要几秒到十几秒）</li>
+                                            <li>检查并调整生成的内容，确保符合实际情况</li>
+                                            <li>保存即可</li>
+                                        </ol>
+                                        <p class="mt-2 mb-0"><strong>提示：</strong>提供更详细的描述有助于AI生成更准确的内容。AI生成的内容仅供参考，请务必根据实际情况进行调整。</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="accordion-item">
+                                <h2 class="accordion-header" id="faq7">
+                                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faqCollapse7">
+                                        Q: 如何配置多个LLM服务并切换使用？
+                                    </button>
+                                </h2>
+                                <div id="faqCollapse7" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                                    <div class="accordion-body">
+                                        <strong>A:</strong> 
+                                        <ol>
+                                            <li>在"系统" → "LLM配置"页面，点击"添加配置"按钮</li>
+                                            <li>填写配置名称（如"OpenAI官方"、"本地Ollama"等）、API密钥、API地址和模型名称</li>
+                                            <li>点击"测试配置"验证配置是否正确</li>
+                                            <li>保存配置</li>
+                                            <li>要切换配置时，点击配置卡片上的"✓"按钮即可切换为当前使用的配置</li>
+                                        </ol>
+                                        <p class="mt-2 mb-0"><strong>适用场景：</strong>可以在不同场景下使用不同的LLM服务，例如开发时使用本地模型，生产环境使用OpenAI官方API。</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="accordion-item">
+                                <h2 class="accordion-header" id="faq8">
+                                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faqCollapse8">
+                                        Q: 如何使用工作量聊天功能？
+                                    </button>
+                                </h2>
+                                <div id="faqCollapse8" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                                    <div class="accordion-body">
+                                        <strong>A:</strong> 
+                                        <ol>
+                                            <li>在模块详情页或子功能列表中，找到"通过对话评议工作量"按钮并点击</li>
+                                            <li>在聊天界面中，您可以向AI提问，例如：
+                                                <ul>
+                                                    <li>"这个工作量估算是否合理？"</li>
+                                                    <li>"请分析一下工作量估算的依据"</li>
+                                                    <li>"根据当前的技术要点，工作量应该调整到多少？"</li>
+                                                </ul>
+                                            </li>
+                                            <li>AI会根据当前的工作内容、技术要点、风险点等信息，给出专业的建议和分析</li>
+                                            <li>如果对AI的建议满意，可以应用新的工作量估算</li>
+                                        </ol>
+                                        <p class="mt-2 mb-0"><strong>提示：</strong>工作量聊天功能可以帮助您更深入地理解工作量估算的合理性，并获得AI的专业建议。</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="accordion-item">
+                                <h2 class="accordion-header" id="faq9">
+                                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faqCollapse9">
+                                        Q: 如何查看LLM调用的日志？
+                                    </button>
+                                </h2>
+                                <div id="faqCollapse9" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                                    <div class="accordion-body">
+                                        <strong>A:</strong> 
+                                        <ol>
+                                            <li>在导航栏点击"系统" → "LLM日志"</li>
+                                            <li>日志列表会显示所有LLM调用的记录，包括调用时间、请求类型、模型、状态等信息</li>
+                                            <li>可以按请求类型、系统、模块、状态等条件筛选日志</li>
+                                            <li>点击日志条目可以查看详细信息，包括完整的请求提示词、LLM返回的内容、解析后的数据等</li>
+                                        </ol>
+                                        <p class="mt-2 mb-0"><strong>用途：</strong>日志功能可以帮助您了解AI的使用情况、调试配置问题、分析生成质量，以及优化提示词。</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="accordion-item">
+                                <h2 class="accordion-header" id="faq10">
+                                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faqCollapse10">
+                                        Q: 如何使用本地部署的模型（如Ollama）？
+                                    </button>
+                                </h2>
+                                <div id="faqCollapse10" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                                    <div class="accordion-body">
+                                        <strong>A:</strong> 
+                                        <ol>
+                                            <li>确保Ollama服务已启动（默认地址：<code>http://localhost:11434</code>）</li>
+                                            <li>在"系统" → "LLM配置"页面，点击"添加配置"</li>
+                                            <li>填写配置信息：
+                                                <ul>
+                                                    <li><strong>配置名称</strong>：如"本地Ollama"</li>
+                                                    <li><strong>API密钥</strong>：可以填写任意值（Ollama不需要密钥）</li>
+                                                    <li><strong>API基础地址</strong>：<code>http://localhost:11434/v1</code></li>
+                                                    <li><strong>模型名称</strong>：选择"自定义模型"，然后输入本地模型名称（如llama2、mistral等）</li>
+                                                </ul>
+                                            </li>
+                                            <li>点击"测试配置"验证连接是否正常</li>
+                                            <li>保存并切换为此配置</li>
+                                        </ol>
+                                        <p class="mt-2 mb-0"><strong>提示：</strong>使用本地模型可以避免API费用，但需要确保本地模型服务正常运行。本地模型的响应速度取决于您的硬件配置。</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="accordion-item">
+                                <h2 class="accordion-header" id="faq11">
+                                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faqCollapse11">
+                                        Q: 如何导出Word格式的工作量报告？
+                                    </button>
+                                </h2>
+                                <div id="faqCollapse11" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                                    <div class="accordion-body">
+                                        <strong>A:</strong> 
+                                        <ol>
+                                            <li>进入"工作量展示"页面</li>
+                                            <li>点击右上角的<strong>"下载Word"</strong>按钮</li>
+                                            <li>系统会自动生成Word文档并开始下载</li>
+                                            <li>文档包含完整的工作量估算报告，包括统计汇总、分类详情、模块和子功能信息等</li>
+                                        </ol>
+                                        <p class="mt-2 mb-0"><strong>提示：</strong>如果提示python-docx库未安装，请运行<code>pip install python-docx</code>安装依赖库。</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="accordion-item">
+                                <h2 class="accordion-header" id="faq12">
+                                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faqCollapse12">
+                                        Q: Word文档包含哪些内容？
+                                    </button>
+                                </h2>
+                                <div id="faqCollapse12" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                                    <div class="accordion-body">
+                                        <strong>A:</strong> Word文档包含以下内容：
+                                        <ul>
+                                            <li><strong>报告标题和生成时间</strong></li>
+                                            <li><strong>估算方法说明</strong>：三点估计法的详细说明和计算公式</li>
+                                            <li><strong>统计汇总表格</strong>：总模块数、总子功能数、总工作量</li>
+                                            <li><strong>按分类展示的模块详情</strong>：
+                                                <ul>
+                                                    <li>每个分类的模块汇总表格（包含O、M、P、E值和优先级）</li>
+                                                    <li>每个模块的详细信息（模块代码、描述、文件路径、工作量估算等）</li>
+                                                    <li>每个模块下的所有子功能详情（功能概述、工作内容、技术要点、风险点、工作量估算等）</li>
+                                                </ul>
+                                            </li>
+                                        </ul>
+                                        <p class="mt-2 mb-0"><strong>用途：</strong>Word文档适合用于正式汇报、文档归档、项目评审等场景，格式规范、内容完整。</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="accordion-item">
+                                <h2 class="accordion-header" id="faq6">
+                                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faqCollapse6">
+                                        Q: 如何切换不同的系统项目？
+                                    </button>
+                                </h2>
+                                <div id="faqCollapse6" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                                    <div class="accordion-body">
+                                        <strong>A:</strong> 在导航栏点击"系统"下拉菜单，选择"系统管理"，可以创建新系统或切换当前系统。切换后，所有数据都会按系统进行隔离。
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- 快速链接 -->
+                    <section class="mb-4">
+                        <h3 class="text-primary border-bottom pb-2">
+                            <i class="bi bi-link-45deg"></i> 快速链接
+                        </h3>
+                        <div class="row">
+                            <div class="col-md-4 mb-2">
+                                <a href="{{ url_for('index') }}" class="btn btn-outline-primary w-100">
+                                    <i class="bi bi-house"></i> 返回首页
+                                </a>
+                            </div>
+                            <div class="col-md-4 mb-2">
+                                <a href="{{ url_for('module_new') }}" class="btn btn-outline-success w-100">
+                                    <i class="bi bi-plus-circle"></i> 新建模块
+                                </a>
+                            </div>
+                            <div class="col-md-4 mb-2">
+                                <a href="{{ url_for('llm_config') }}" class="btn btn-outline-info w-100">
+                                    <i class="bi bi-gear"></i> LLM配置
+                                </a>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<style>
+    .accordion-button:not(.collapsed) {
+        background-color: #e7f1ff;
+        color: #0a58ca;
+    }
+    code {
+        background-color: #f8f9fa;
+        padding: 2px 6px;
+        border-radius: 3px;
+        font-size: 0.9em;
+    }
+    pre code {
+        display: block;
+        padding: 12px;
+        background-color: #f8f9fa;
+        border: 1px solid #dee2e6;
+        border-radius: 4px;
+    }
+</style>
+{% endblock %}
+

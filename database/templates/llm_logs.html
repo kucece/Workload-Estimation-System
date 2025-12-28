@@ -1,0 +1,366 @@
+{% extends "base.html" %}
+
+{% block title %}LLM日志 - 工作量估算管理系统{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row mb-4">
+        <div class="col-12">
+            <h2><i class="bi bi-journal-text"></i> LLM请求日志</h2>
+            <p class="text-muted">查看所有LLM API请求和响应的详细记录，用于追溯和调试</p>
+        </div>
+    </div>
+
+    <!-- 统计信息 -->
+    <div class="row mb-4" id="statsSection">
+        <div class="col-md-3">
+            <div class="card text-center">
+                <div class="card-body">
+                    <h5 class="card-title">总请求数</h5>
+                    <h3 class="text-primary" id="totalRequests">-</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-center">
+                <div class="card-body">
+                    <h5 class="card-title">成功</h5>
+                    <h3 class="text-success" id="successCount">-</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-center">
+                <div class="card-body">
+                    <h5 class="card-title">失败</h5>
+                    <h3 class="text-danger" id="errorCount">-</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-center">
+                <div class="card-body">
+                    <h5 class="card-title">平均耗时</h5>
+                    <h3 class="text-info" id="avgDuration">-</h3>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 筛选条件 -->
+    <div class="row mb-3">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-body">
+                    <form id="filterForm" class="row g-3">
+                        <div class="col-md-3">
+                            <label class="form-label">请求类型</label>
+                            <select class="form-select" id="filterRequestType">
+                                <option value="">全部</option>
+                                <option value="module_info">模块信息</option>
+                                <option value="sub_function">子功能</option>
+                                <option value="topology_sort">拓扑排序</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">状态</label>
+                            <select class="form-select" id="filterStatus">
+                                <option value="">全部</option>
+                                <option value="success">成功</option>
+                                <option value="error">失败</option>
+                                <option value="pending">进行中</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">模块代码</label>
+                            <input type="text" class="form-control" id="filterModuleCode" placeholder="可选">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">&nbsp;</label>
+                            <div>
+                                <button type="submit" class="btn btn-primary w-100">
+                                    <i class="bi bi-search"></i> 筛选
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 日志列表 -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">日志列表</h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>时间</th>
+                                    <th>类型</th>
+                                    <th>模型</th>
+                                    <th>状态</th>
+                                    <th>耗时</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="logsTableBody">
+                                <tr>
+                                    <td colspan="7" class="text-center">
+                                        <div class="spinner-border" role="status">
+                                            <span class="visually-hidden">加载中...</span>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <nav>
+                        <ul class="pagination justify-content-center" id="pagination">
+                        </ul>
+                    </nav>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 日志详情模态框 -->
+<div class="modal fade" id="logDetailModal" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">日志详情 #<span id="modalLogId"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <ul class="nav nav-tabs" id="logTabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="info-tab" data-bs-toggle="tab" data-bs-target="#info" type="button">
+                            基本信息
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="request-tab" data-bs-toggle="tab" data-bs-target="#request" type="button">
+                            请求内容
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="response-tab" data-bs-toggle="tab" data-bs-target="#response" type="button">
+                            响应内容
+                        </button>
+                    </li>
+                </ul>
+                <div class="tab-content mt-3" id="logTabContent">
+                    <div class="tab-pane fade show active" id="info" role="tabpanel">
+                        <table class="table table-bordered">
+                            <tr><th width="150">请求类型</th><td id="detailRequestType"></td></tr>
+                            <tr><th>模型</th><td id="detailModel"></td></tr>
+                            <tr><th>API地址</th><td id="detailApiBase"></td></tr>
+                            <tr><th>状态</th><td id="detailStatus"></td></tr>
+                            <tr><th>耗时</th><td id="detailDuration"></td></tr>
+                            <tr><th>创建时间</th><td id="detailCreatedAt"></td></tr>
+                            <tr><th>系统ID</th><td id="detailSystemId"></td></tr>
+                            <tr><th>模块代码</th><td id="detailModuleCode"></td></tr>
+                            <tr><th>错误信息</th><td id="detailErrorMessage"></td></tr>
+                        </table>
+                    </div>
+                    <div class="tab-pane fade" id="request" role="tabpanel">
+                        <h6>Prompt</h6>
+                        <pre class="bg-light p-3" style="max-height: 300px; overflow-y: auto;" id="detailPrompt"></pre>
+                        <h6 class="mt-3">Messages (JSON)</h6>
+                        <pre class="bg-light p-3" style="max-height: 300px; overflow-y: auto;" id="detailMessages"></pre>
+                    </div>
+                    <div class="tab-pane fade" id="response" role="tabpanel">
+                        <h6>原始响应</h6>
+                        <pre class="bg-light p-3" style="max-height: 300px; overflow-y: auto;" id="detailResponseContent"></pre>
+                        <h6 class="mt-3">解析后的JSON</h6>
+                        <pre class="bg-light p-3" style="max-height: 300px; overflow-y: auto;" id="detailResponseParsed"></pre>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let currentPage = 1;
+const pageSize = 20;
+
+function loadLogs() {
+    const requestType = document.getElementById('filterRequestType').value;
+    const status = document.getElementById('filterStatus').value;
+    const moduleCode = document.getElementById('filterModuleCode').value;
+    
+    const params = new URLSearchParams({
+        limit: pageSize,
+        offset: (currentPage - 1) * pageSize
+    });
+    
+    if (requestType) params.append('request_type', requestType);
+    if (status) params.append('status', status);
+    if (moduleCode) params.append('module_code', moduleCode);
+    
+    fetch(`/api/llm/logs?${params}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                displayLogs(data.data.logs);
+                updateStats(data.data.stats);
+                updatePagination(data.data.pagination);
+            } else {
+                alert('加载日志失败: ' + data.message);
+            }
+        })
+        .catch(error => {
+            console.error('加载日志失败:', error);
+            alert('加载日志失败: ' + error);
+        });
+}
+
+function displayLogs(logs) {
+    const tbody = document.getElementById('logsTableBody');
+    if (logs.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="text-center">暂无日志</td></tr>';
+        return;
+    }
+    
+    tbody.innerHTML = logs.map(log => {
+        const statusBadge = log.status === 'success' 
+            ? '<span class="badge bg-success">成功</span>'
+            : log.status === 'error'
+            ? '<span class="badge bg-danger">失败</span>'
+            : '<span class="badge bg-warning">进行中</span>';
+        
+        const duration = log.duration_ms ? `${log.duration_ms}ms` : '-';
+        const createdAt = new Date(log.created_at).toLocaleString('zh-CN');
+        
+        return `
+            <tr>
+                <td>${log.id}</td>
+                <td>${createdAt}</td>
+                <td>${getRequestTypeName(log.request_type)}</td>
+                <td>${log.model || '-'}</td>
+                <td>${statusBadge}</td>
+                <td>${duration}</td>
+                <td>
+                    <button class="btn btn-sm btn-outline-primary" onclick="viewLogDetail(${log.id})">
+                        <i class="bi bi-eye"></i> 查看
+                    </button>
+                </td>
+            </tr>
+        `;
+    }).join('');
+}
+
+function getRequestTypeName(type) {
+    const names = {
+        'module_info': '模块信息',
+        'sub_function': '子功能',
+        'topology_sort': '拓扑排序'
+    };
+    return names[type] || type;
+}
+
+function updateStats(stats) {
+    document.getElementById('totalRequests').textContent = stats.total || 0;
+    document.getElementById('successCount').textContent = stats.by_status?.success || 0;
+    document.getElementById('errorCount').textContent = stats.by_status?.error || 0;
+    const avgDuration = stats.avg_duration_ms;
+    document.getElementById('avgDuration').textContent = avgDuration ? `${avgDuration}ms` : '-';
+}
+
+function updatePagination(pagination) {
+    const totalPages = Math.ceil(pagination.total / pageSize);
+    const paginationEl = document.getElementById('pagination');
+    
+    if (totalPages <= 1) {
+        paginationEl.innerHTML = '';
+        return;
+    }
+    
+    let html = '';
+    if (currentPage > 1) {
+        html += `<li class="page-item"><a class="page-link" href="#" onclick="changePage(${currentPage - 1}); return false;">上一页</a></li>`;
+    }
+    for (let i = 1; i <= totalPages; i++) {
+        if (i === currentPage) {
+            html += `<li class="page-item active"><span class="page-link">${i}</span></li>`;
+        } else {
+            html += `<li class="page-item"><a class="page-link" href="#" onclick="changePage(${i}); return false;">${i}</a></li>`;
+        }
+    }
+    if (currentPage < totalPages) {
+        html += `<li class="page-item"><a class="page-link" href="#" onclick="changePage(${currentPage + 1}); return false;">下一页</a></li>`;
+    }
+    
+    paginationEl.innerHTML = html;
+}
+
+function changePage(page) {
+    currentPage = page;
+    loadLogs();
+}
+
+function viewLogDetail(logId) {
+    fetch(`/api/llm/logs/${logId}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                const log = data.data;
+                document.getElementById('modalLogId').textContent = log.id;
+                document.getElementById('detailRequestType').textContent = getRequestTypeName(log.request_type);
+                document.getElementById('detailModel').textContent = log.model || '-';
+                document.getElementById('detailApiBase').textContent = log.api_base || '-';
+                document.getElementById('detailStatus').innerHTML = log.status === 'success' 
+                    ? '<span class="badge bg-success">成功</span>'
+                    : log.status === 'error'
+                    ? '<span class="badge bg-danger">失败</span>'
+                    : '<span class="badge bg-warning">进行中</span>';
+                document.getElementById('detailDuration').textContent = log.duration_ms ? `${log.duration_ms}ms` : '-';
+                document.getElementById('detailCreatedAt').textContent = new Date(log.created_at).toLocaleString('zh-CN');
+                document.getElementById('detailSystemId').textContent = log.system_id || '-';
+                document.getElementById('detailModuleCode').textContent = log.module_code || '-';
+                document.getElementById('detailErrorMessage').textContent = log.error_message || '-';
+                
+                document.getElementById('detailPrompt').textContent = log.request_prompt || '-';
+                document.getElementById('detailMessages').textContent = JSON.stringify(log.request_messages || {}, null, 2);
+                document.getElementById('detailResponseContent').textContent = log.response_content || '-';
+                document.getElementById('detailResponseParsed').textContent = JSON.stringify(log.response_parsed || {}, null, 2);
+                
+                const modal = new bootstrap.Modal(document.getElementById('logDetailModal'));
+                modal.show();
+            } else {
+                alert('获取日志详情失败: ' + data.message);
+            }
+        })
+        .catch(error => {
+            console.error('获取日志详情失败:', error);
+            alert('获取日志详情失败: ' + error);
+        });
+}
+
+document.getElementById('filterForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    currentPage = 1;
+    loadLogs();
+});
+
+// 页面加载时加载日志
+document.addEventListener('DOMContentLoaded', function() {
+    loadLogs();
+});
+</script>
+{% endblock %}
+

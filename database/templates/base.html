@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}工作量估算管理系统{% endblock %}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.7.2/font/bootstrap-icons.css">
+    <style>
+        .navbar-brand { font-weight: bold; }
+        .module-card { transition: transform 0.2s; }
+        .module-card:hover { transform: translateY(-5px); }
+        .stat-card { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; }
+        .expected-value { font-size: 1.5rem; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="{{ url_for('index') }}">
+                <i class="bi bi-clipboard-data"></i> 工作量估算管理系统
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" id="systemDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            <i class="bi bi-server"></i> 系统
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="systemDropdown">
+                            <li><h6 class="dropdown-header">当前系统</h6></li>
+                            <li><span class="dropdown-item-text" id="currentSystemName">加载中...</span></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" href="{{ url_for('system_list') }}"><i class="bi bi-list"></i> 系统管理</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('category_list') }}"><i class="bi bi-tags"></i> 分类管理</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('llm_config') }}"><i class="bi bi-gear"></i> LLM配置</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('llm_logs_page') }}"><i class="bi bi-journal-text"></i> LLM日志</a></li>
+                        </ul>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('index') }}">
+                            <i class="bi bi-house"></i> 首页
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('workload_display') }}">
+                            <i class="bi bi-graph-up"></i> 工作量展示
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('workload_summary') }}">
+                            <i class="bi bi-table"></i> 评估表格
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('topology_list') }}">
+                            <i class="bi bi-diagram-3"></i> 拓扑排序
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('module_new') }}">
+                            <i class="bi bi-plus-circle"></i> 新建模块
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <button class="btn btn-outline-light btn-sm mt-1" onclick="downloadMarkdown()" id="downloadMarkdownBtn">
+                            <i class="bi bi-download"></i> <span id="downloadMarkdownText">下载markdown文件</span>
+                        </button>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('help_page') }}">
+                            <i class="bi bi-question-circle"></i> 帮助
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container-fluid mt-4">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ 'danger' if category == 'error' else 'success' }} alert-dismissible fade show" role="alert">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // 加载当前系统名称
+        document.addEventListener('DOMContentLoaded', function() {
+            fetch('{{ url_for("api_current_system") }}')
+                .then(response => response.json())
+                .then(data => {
+                    const currentSystemElement = document.getElementById('currentSystemName');
+                    if (currentSystemElement && data.system_name) {
+                        currentSystemElement.textContent = data.system_name;
+                    }
+                })
+                .catch(error => {
+                    console.error('加载系统信息失败:', error);
+                });
+        });
+        
+        function downloadMarkdown() {
+            if (!confirm('确定要生成并下载Markdown文件吗？这将覆盖现有的MD文件。')) {
+                return;
+            }
+            
+            // 显示加载状态
+            const btn = document.getElementById('downloadMarkdownBtn');
+            const originalText = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<i class="bi bi-hourglass-split"></i> 生成中...';
+            
+            fetch('{{ url_for("generate_markdown") }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                }
+            })
+            .then(response => {
+                if (!response.ok) {
+                    return response.json().then(data => {
+                        throw new Error(data.message || '生成失败');
+                    });
+                }
+                
+                // 获取Content-Disposition头来确定文件名
+                const contentDisposition = response.headers.get('Content-Disposition');
+                let filename = '工作量估算报告.md';
+                if (contentDisposition) {
+                    const filenameMatch = contentDisposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/);
+                    if (filenameMatch && filenameMatch[1]) {
+                        filename = filenameMatch[1].replace(/['"]/g, '');
+                    }
+                }
+                
+                // 判断是zip还是md文件
+                const contentType = response.headers.get('Content-Type');
+                if (contentType && contentType.includes('zip')) {
+                    filename = '工作量估算报告.zip';
+                }
+                
+                return response.blob().then(blob => {
+                    // 创建下载链接
+                    const url = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = filename;
+                    document.body.appendChild(a);
+                    a.click();
+                    window.URL.revokeObjectURL(url);
+                    document.body.removeChild(a);
+                    
+                    // 恢复按钮状态
+                    btn.disabled = false;
+                    btn.innerHTML = originalText;
+                    
+                    alert('文件下载成功！');
+                });
+            })
+            .catch(error => {
+                // 恢复按钮状态
+                btn.disabled = false;
+                btn.innerHTML = originalText;
+                alert('下载失败: ' + error.message);
+            });
+        }
+    </script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>
+

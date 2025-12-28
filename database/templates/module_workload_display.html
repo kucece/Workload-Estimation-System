@@ -1,0 +1,323 @@
+{% extends "base.html" %}
+
+{% block title %}{{ stats.module_name }} - 工作量展示 - 工作量估算管理系统{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <h2><i class="bi bi-file-earmark-text"></i> {{ stats.module_name }} - 工作量展示</h2>
+                <p class="text-muted mb-0">
+                    <i class="bi bi-tag"></i> {{ stats.category_name }} | 
+                    <i class="bi bi-code"></i> {{ stats.module_code }}
+                </p>
+            </div>
+            <div>
+                <a href="{{ url_for('module_detail', module_code=stats.module_code) }}" class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-left"></i> 返回模块详情
+                </a>
+                <button class="btn btn-primary" onclick="copyMarkdown()">
+                    <i class="bi bi-clipboard"></i> 复制Markdown
+                </button>
+                <button class="btn btn-secondary" onclick="downloadMarkdown()">
+                    <i class="bi bi-download"></i> 下载Markdown
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 导航信息 -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h6 class="mb-0"><i class="bi bi-compass"></i> 导航</h6>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <ul class="list-unstyled mb-0">
+                            {% if prev_module %}
+                            <li class="mb-2">
+                                <i class="bi bi-arrow-left"></i>
+                                <strong>上一个模块</strong>:
+                                <a href="{{ url_for('module_detail', module_code=prev_module.module_code) }}" class="text-decoration-none">
+                                    {{ prev_module.module_name }}
+                                </a>
+                                <a href="{{ url_for('module_workload_display', module_code=prev_module.module_code) }}" class="btn btn-sm btn-outline-info ms-2" title="查看工作量">
+                                    <i class="bi bi-graph-up"></i>
+                                </a>
+                            </li>
+                            {% endif %}
+                            {% if next_module %}
+                            <li class="mb-2">
+                                <i class="bi bi-arrow-right"></i>
+                                <strong>下一个模块</strong>:
+                                <a href="{{ url_for('module_detail', module_code=next_module.module_code) }}" class="text-decoration-none">
+                                    {{ next_module.module_name }}
+                                </a>
+                                <a href="{{ url_for('module_workload_display', module_code=next_module.module_code) }}" class="btn btn-sm btn-outline-info ms-2" title="查看工作量">
+                                    <i class="bi bi-graph-up"></i>
+                                </a>
+                            </li>
+                            {% endif %}
+                            <li class="mb-2">
+                                <i class="bi bi-house"></i>
+                                <strong>返回主文件</strong>:
+                                <a href="{{ url_for('workload_display') }}" class="text-decoration-none">工作量展示</a>
+                            </li>
+                            <li>
+                                <i class="bi bi-list-ul"></i>
+                                <strong>模块列表</strong>:
+                                <a href="{{ url_for('index') }}" class="text-decoration-none">查看所有模块</a>
+                            </li>
+                        </ul>
+                    </div>
+                    {% if dependencies %}
+                    <div class="col-md-6">
+                        <h6 class="mb-2"><i class="bi bi-link-45deg"></i> 依赖关系</h6>
+                        <p class="text-muted small mb-2">当前模块依赖的其他模块或技术</p>
+                        <ul class="list-unstyled mb-0">
+                            {% for dep in dependencies %}
+                            <li class="mb-2">
+                                <i class="bi bi-link-45deg"></i>
+                                {% set module_code = dep.depends_on_module_code|default(None) %}
+                                {% set dep_name = dep.depends_on_name|default('未知依赖') %}
+                                {% set dep_type = dep.depends_on_type|default('') %}
+                                {% if module_code %}
+                                    <a href="{{ url_for('module_detail', module_code=module_code) }}" class="text-decoration-none">
+                                        {{ dep_name }}
+                                    </a>
+                                    <a href="{{ url_for('module_workload_display', module_code=module_code) }}" class="btn btn-sm btn-outline-info ms-2" title="查看工作量">
+                                        <i class="bi bi-graph-up"></i>
+                                    </a>
+                                {% else %}
+                                    <span>{{ dep_name }}</span>
+                                    {% if dep_type == 'technology' %}
+                                        <span class="badge bg-secondary ms-2">技术预研</span>
+                                    {% elif dep_type == 'module' %}
+                                        <span class="badge bg-info ms-2">模块</span>
+                                    {% endif %}
+                                {% endif %}
+                            </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 统计卡片 -->
+<div class="row mb-4">
+    <div class="col-md-4">
+        <div class="card stat-card">
+            <div class="card-body">
+                <h5 class="card-title">子功能数</h5>
+                <h2 class="expected-value">{{ stats.total_subfunctions }}</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card stat-card">
+            <div class="card-body">
+                <h5 class="card-title">模块工作量</h5>
+                <h2 class="expected-value">{{ "%.2f"|format(stats.module_expected) }} 人天</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card stat-card">
+            <div class="card-body">
+                <h5 class="card-title">子功能总工作量</h5>
+                <h2 class="expected-value">{{ "%.2f"|format(stats.subfunctions_total) }} 人天</h2>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Markdown预览区域 -->
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <ul class="nav nav-tabs card-header-tabs" id="workloadTabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="preview-tab" data-bs-toggle="tab" data-bs-target="#preview" type="button" role="tab">
+                            <i class="bi bi-eye"></i> 预览
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="source-tab" data-bs-toggle="tab" data-bs-target="#source" type="button" role="tab">
+                            <i class="bi bi-code"></i> 源代码
+                        </button>
+                    </li>
+                </ul>
+            </div>
+            <div class="card-body">
+                <div class="tab-content" id="workloadTabContent">
+                    <!-- 预览标签页 -->
+                    <div class="tab-pane fade show active" id="preview" role="tabpanel">
+                        <div id="markdown-preview" class="markdown-body"></div>
+                    </div>
+                    <!-- 源代码标签页 -->
+                    <div class="tab-pane fade" id="source" role="tabpanel">
+                        <pre id="markdown-source" class="bg-light p-3 rounded" style="max-height: 70vh; overflow-y: auto;"><code>{{ markdown_content }}</code></pre>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<!-- Markdown渲染库 -->
+<script src="https://cdn.jsdelivr.net/npm/marked@9.1.6/marked.min.js"></script>
+<!-- GitHub Markdown CSS -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/github-markdown-css@5.2.0/github-markdown.min.css">
+
+<style>
+    .markdown-body {
+        box-sizing: border-box;
+        min-width: 200px;
+        max-width: 100%;
+        margin: 0;
+        padding: 20px;
+        font-size: 16px;
+        line-height: 1.6;
+        color: #24292e;
+        background-color: #fff;
+    }
+    
+    .markdown-body pre {
+        background-color: #f6f8fa;
+        border-radius: 6px;
+        padding: 16px;
+        overflow: auto;
+        font-size: 85%;
+        line-height: 1.45;
+    }
+    
+    .markdown-body code {
+        background-color: rgba(27, 31, 35, 0.05);
+        border-radius: 3px;
+        font-size: 85%;
+        margin: 0;
+        padding: 0.2em 0.4em;
+    }
+    
+    .markdown-body pre code {
+        background-color: transparent;
+        border: 0;
+        display: inline;
+        line-height: inherit;
+        margin: 0;
+        overflow: visible;
+        padding: 0;
+        word-wrap: normal;
+    }
+    
+    .markdown-body table {
+        border-spacing: 0;
+        border-collapse: collapse;
+        width: 100%;
+        margin: 15px 0;
+    }
+    
+    .markdown-body table th,
+    .markdown-body table td {
+        border: 1px solid #dfe2e5;
+        padding: 6px 13px;
+    }
+    
+    .markdown-body table th {
+        background-color: #f6f8fa;
+        font-weight: 600;
+    }
+    
+    #markdown-source {
+        font-family: 'Courier New', monospace;
+        font-size: 14px;
+        white-space: pre-wrap;
+        word-wrap: break-word;
+    }
+    
+    #preview {
+        max-height: 70vh;
+        overflow-y: auto;
+    }
+</style>
+
+<script>
+    // 渲染Markdown内容
+    document.addEventListener('DOMContentLoaded', function() {
+        const markdownContent = {{ markdown_content|tojson|safe }};
+        const previewDiv = document.getElementById('markdown-preview');
+        
+        if (markdownContent && typeof marked !== 'undefined') {
+            // 配置marked选项
+            const markedOptions = {
+                breaks: true,
+                gfm: true,
+                headerIds: true,
+                mangle: false
+            };
+            
+            // marked 9.x版本使用marked.parse()
+            try {
+                if (typeof marked.parse === 'function') {
+                    previewDiv.innerHTML = marked.parse(markdownContent, markedOptions);
+                } else if (typeof marked === 'function') {
+                    previewDiv.innerHTML = marked(markdownContent, markedOptions);
+                } else {
+                    previewDiv.innerHTML = '<p class="text-danger">Markdown渲染器未正确加载</p>';
+                }
+            } catch (error) {
+                console.error('Markdown渲染错误:', error);
+                previewDiv.innerHTML = '<p class="text-danger">Markdown渲染失败: ' + error.message + '</p>';
+            }
+        } else {
+            previewDiv.innerHTML = '<p class="text-muted">暂无数据</p>';
+        }
+    });
+    
+    // 复制Markdown内容
+    function copyMarkdown() {
+        const markdownContent = {{ markdown_content|tojson|safe }};
+        navigator.clipboard.writeText(markdownContent).then(function() {
+            alert('Markdown内容已复制到剪贴板！');
+        }, function(err) {
+            console.error('复制失败:', err);
+            // 降级方案
+            const textarea = document.createElement('textarea');
+            textarea.value = markdownContent;
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textarea);
+            alert('Markdown内容已复制到剪贴板！');
+        });
+    }
+    
+    // 下载Markdown文件
+    function downloadMarkdown() {
+        const markdownContent = {{ markdown_content|tojson|safe }};
+        const blob = new Blob([markdownContent], { type: 'text/markdown;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        const moduleCode = {{ stats.module_code|tojson|safe }};
+        a.download = moduleCode + '_工作量估算报告_' + new Date().toISOString().slice(0, 10) + '.md';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    }
+</script>
+{% endblock %}
+

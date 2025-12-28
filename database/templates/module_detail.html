@@ -1,0 +1,1453 @@
+{% extends "base.html" %}
+
+{% block title %}{{ module.module_name }} - 工作量估算管理系统{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8">
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">{{ module.module_name }}</h5>
+                <div>
+                    <button type="button" class="btn btn-sm btn-outline-warning" onclick="recalculateModuleWorkload()" title="汇算子功能工作量总和，更新模块工作量">
+                        <i class="bi bi-calculator-fill"></i> 汇算
+                    </button>
+                    <a href="{{ url_for('module_workload_chat', module_code=module.module_code) }}" class="btn btn-sm btn-outline-success" title="通过对话评议工作量">
+                        <i class="bi bi-chat-dots"></i> 对话评议
+                    </a>
+                    <button type="button" class="btn btn-sm btn-outline-info" onclick="showReestimateModuleWorkloadModal()">
+                        <i class="bi bi-calculator"></i> LLM重估工作量
+                    </button>
+                    <a href="{{ url_for('module_edit', module_code=module.module_code) }}" class="btn btn-sm btn-outline-primary">
+                        <i class="bi bi-pencil"></i> 编辑模块
+                    </a>
+                    <button type="button" class="btn btn-sm btn-outline-danger" onclick="showDeletePreviewFromDetail()">
+                        <i class="bi bi-trash"></i> 删除模块
+                    </button>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="row mb-3">
+                    <div class="col-md-3"><strong>模块代码:</strong></div>
+                    <div class="col-md-9"><code>{{ module.module_code }}</code></div>
+                </div>
+                <div class="row mb-3">
+                    <div class="col-md-3"><strong>文件路径:</strong></div>
+                    <div class="col-md-9">{{ module.file_path }}</div>
+                </div>
+                <div class="row mb-3">
+                    <div class="col-md-3"><strong>分类:</strong></div>
+                    <div class="col-md-9">{{ module.category_name }}</div>
+                </div>
+                <div class="row mb-3">
+                    <div class="col-md-3"><strong>优先级:</strong></div>
+                    <div class="col-md-9">
+                        <span class="badge bg-{{ 'danger' if module.priority == 'P0' else 'warning' if module.priority == 'P1' else 'info' }}">
+                            {{ module.priority }}
+                        </span>
+                    </div>
+                </div>
+                <div class="row mb-3">
+                    <div class="col-md-3"><strong>工作量估算:</strong></div>
+                    <div class="col-md-9">
+                        <table class="table table-sm table-bordered">
+                            <thead>
+                                <tr>
+                                    <th>乐观(O)</th>
+                                    <th>最可能(M)</th>
+                                    <th>悲观(P)</th>
+                                    <th>期望值(E)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>{{ module.optimistic or 0 }}</td>
+                                    <td>{{ module.most_likely or 0 }}</td>
+                                    <td>{{ module.pessimistic or 0 }}</td>
+                                    <td class="fw-bold text-primary">{{ module.expected or 0 }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                {% if module.description %}
+                <div class="row">
+                    <div class="col-md-3"><strong>描述:</strong></div>
+                    <div class="col-md-9">{{ module.description }}</div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">子功能列表</h5>
+                <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#addSubFunctionModal">
+                    <i class="bi bi-plus-circle"></i> 添加子功能
+                </button>
+            </div>
+            <div class="card-body">
+                {% if sub_functions %}
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>序号</th>
+                                <th>功能名称</th>
+                                <th>O</th>
+                                <th>M</th>
+                                <th>P</th>
+                                <th>期望值(E)</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for sf in sub_functions %}
+                            <tr>
+                                <td>{{ loop.index }}</td>
+                                <td>{{ sf.function_name }}</td>
+                                <td>{{ sf.optimistic or 0 }}</td>
+                                <td>{{ sf.most_likely or 0 }}</td>
+                                <td>{{ sf.pessimistic or 0 }}</td>
+                                <td class="fw-bold">{{ sf.expected or 0 }}</td>
+                                <td>
+                                    <a href="{{ url_for('subfunction_workload_chat', subfunction_id=sf.id) }}" class="btn btn-sm btn-outline-success" title="通过对话评议工作量">
+                                        <i class="bi bi-chat-dots"></i>
+                                    </a>
+                                    <button class="btn btn-sm btn-outline-info" onclick="showReestimateSubfunctionWorkloadModal({{ sf.id }})" title="LLM重估工作量">
+                                        <i class="bi bi-calculator"></i>
+                                    </button>
+                                    <button class="btn btn-sm btn-outline-primary" onclick="editSubFunction({{ sf.id }})">
+                                        <i class="bi bi-pencil"></i>
+                                    </button>
+                                    <form method="POST" action="{{ url_for('subfunction_delete', subfunction_id=sf.id) }}" class="d-inline" onsubmit="return confirm('确定要删除此子功能吗？');">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                        <tfoot>
+                            <tr class="table-primary">
+                                <td colspan="5" class="text-end"><strong>小计:</strong></td>
+                                <td class="fw-bold">
+                                    {{ sub_functions | sum(attribute='expected') | default(0) }}
+                                </td>
+                                <td></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+                {% else %}
+                <p class="text-muted">暂无子功能，点击"添加子功能"按钮添加。</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h6 class="mb-0">快速操作</h6>
+            </div>
+            <div class="card-body">
+                <a href="{{ url_for('index') }}" class="btn btn-outline-secondary w-100 mb-2">
+                    <i class="bi bi-arrow-left"></i> 返回列表
+                </a>
+                <a href="{{ url_for('module_workload_display', module_code=module.module_code) }}" class="btn btn-info w-100 mb-2">
+                    <i class="bi bi-graph-up"></i> 工作量展示
+                </a>
+                <a href="{{ url_for('topology_list') }}" class="btn btn-secondary w-100 mb-2">
+                    <i class="bi bi-diagram-3"></i> 拓扑排序列表
+                </a>
+                <button class="btn btn-primary w-100 mb-2" onclick="downloadMarkdown()">
+                    <i class="bi bi-download"></i> 下载markdown文件
+                </button>
+            </div>
+        </div>
+
+        <!-- 导航信息 -->
+        <div class="card mt-3">
+            <div class="card-header">
+                <h6 class="mb-0"><i class="bi bi-compass"></i> 导航</h6>
+            </div>
+            <div class="card-body">
+                <ul class="list-unstyled mb-0">
+                    {% if prev_module %}
+                    <li class="mb-2">
+                        <i class="bi bi-arrow-left"></i>
+                        <strong>上一个模块</strong>:
+                        <a href="{{ url_for('module_detail', module_code=prev_module.module_code) }}" class="text-decoration-none">
+                            {{ prev_module.module_name }}
+                        </a>
+                        <a href="{{ url_for('module_workload_display', module_code=prev_module.module_code) }}" class="btn btn-sm btn-outline-info ms-2" title="查看工作量">
+                            <i class="bi bi-graph-up"></i>
+                        </a>
+                    </li>
+                    {% endif %}
+                    {% if next_module %}
+                    <li class="mb-2">
+                        <i class="bi bi-arrow-right"></i>
+                        <strong>下一个模块</strong>:
+                        <a href="{{ url_for('module_detail', module_code=next_module.module_code) }}" class="text-decoration-none">
+                            {{ next_module.module_name }}
+                        </a>
+                        <a href="{{ url_for('module_workload_display', module_code=next_module.module_code) }}" class="btn btn-sm btn-outline-info ms-2" title="查看工作量">
+                            <i class="bi bi-graph-up"></i>
+                        </a>
+                    </li>
+                    {% endif %}
+                    <li class="mb-2">
+                        <i class="bi bi-house"></i>
+                        <strong>返回主文件</strong>:
+                        <a href="{{ url_for('workload_display') }}" class="text-decoration-none">工作量展示</a>
+                    </li>
+                    <li>
+                        <i class="bi bi-list-ul"></i>
+                        <strong>模块列表</strong>:
+                        <a href="{{ url_for('index') }}" class="text-decoration-none">查看所有模块</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- 拓扑排序信息 -->
+        {% if module.sort_order and module.sort_order > 0 %}
+        <div class="card mt-3">
+            <div class="card-header">
+                <h6 class="mb-0"><i class="bi bi-diagram-3"></i> 拓扑排序</h6>
+            </div>
+            <div class="card-body">
+                <p class="text-muted small mb-2">
+                    <strong>排序位置:</strong> 第 <span class="badge bg-primary">{{ module.sort_order }}</span> 个
+                    {% if total_modules_count > 0 %}
+                        / 共 {{ total_modules_count }} 个模块
+                    {% endif %}
+                </p>
+                <ul class="list-unstyled mb-0">
+                    {% if topology_prev_module %}
+                    <li class="mb-2">
+                        <i class="bi bi-arrow-up"></i>
+                        <strong>拓扑上一个:</strong>
+                        <a href="{{ url_for('module_detail', module_code=topology_prev_module.module_code) }}" class="text-decoration-none">
+                            {{ topology_prev_module.module_name }}
+                        </a>
+                        <a href="{{ url_for('module_workload_display', module_code=topology_prev_module.module_code) }}" class="btn btn-sm btn-outline-info ms-2" title="查看工作量">
+                            <i class="bi bi-graph-up"></i>
+                        </a>
+                    </li>
+                    {% endif %}
+                    {% if topology_next_module %}
+                    <li class="mb-2">
+                        <i class="bi bi-arrow-down"></i>
+                        <strong>拓扑下一个:</strong>
+                        <a href="{{ url_for('module_detail', module_code=topology_next_module.module_code) }}" class="text-decoration-none">
+                            {{ topology_next_module.module_name }}
+                        </a>
+                        <a href="{{ url_for('module_workload_display', module_code=topology_next_module.module_code) }}" class="btn btn-sm btn-outline-info ms-2" title="查看工作量">
+                            <i class="bi bi-graph-up"></i>
+                        </a>
+                    </li>
+                    {% endif %}
+                    <li>
+                        <i class="bi bi-list-ol"></i>
+                        <strong>完整排序列表:</strong>
+                        <a href="{{ url_for('topology_list') }}" class="text-decoration-none">查看拓扑排序</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if dependencies %}
+        <div class="card mt-3">
+            <div class="card-header">
+                <h6 class="mb-0"><i class="bi bi-link-45deg"></i> 依赖关系</h6>
+            </div>
+            <div class="card-body">
+                <p class="text-muted small mb-2">当前模块依赖的其他模块或技术</p>
+                <ul class="list-unstyled mb-0">
+                    {% for dep in dependencies %}
+                    <li class="mb-2">
+                        <i class="bi bi-link-45deg"></i>
+                        {% set module_code = dep.depends_on_module_code|default(None) %}
+                        {% set dep_name = dep.depends_on_name|default('未知依赖') %}
+                        {% set dep_type = dep.depends_on_type|default('') %}
+                        {% if module_code %}
+                            <a href="{{ url_for('module_detail', module_code=module_code) }}" class="text-decoration-none">
+                                {{ dep_name }}
+                            </a>
+                            <a href="{{ url_for('module_workload_display', module_code=module_code) }}" class="btn btn-sm btn-outline-info ms-2" title="查看工作量">
+                                <i class="bi bi-graph-up"></i>
+                            </a>
+                        {% else %}
+                            <span>{{ dep_name }}</span>
+                            {% if dep_type == 'technology' %}
+                                <span class="badge bg-secondary ms-2">技术预研</span>
+                            {% elif dep_type == 'module' %}
+                                <span class="badge bg-info ms-2">模块</span>
+                            {% endif %}
+                        {% endif %}
+                    </li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- 添加子功能模态框 -->
+<div class="modal fade" id="addSubFunctionModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <form method="POST" action="{{ url_for('subfunction_new', module_id=module.id) }}">
+                <div class="modal-header">
+                    <h5 class="modal-title">添加子功能</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">功能名称 *</label>
+                        <div class="input-group">
+                            <input type="text" class="form-control" name="function_name" id="subfunction_name" required>
+                            <button type="button" class="btn btn-outline-primary" onclick="aiFillSubFunction()">
+                                <i class="bi bi-magic"></i> AI填充
+                            </button>
+                        </div>
+                        <small class="form-text text-muted">输入功能名称后，点击"AI填充"可自动生成详细信息</small>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">功能代码</label>
+                        <input type="text" class="form-control" name="function_code">
+                    </div>
+                    <div class="row">
+                        <div class="col-md-4">
+                            <label class="form-label">乐观(O)</label>
+                            <input type="number" step="0.1" class="form-control" name="optimistic" onchange="calculateExpected(this)">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">最可能(M)</label>
+                            <input type="number" step="0.1" class="form-control" name="most_likely" onchange="calculateExpected(this)">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">悲观(P)</label>
+                            <input type="number" step="0.1" class="form-control" name="pessimistic" onchange="calculateExpected(this)">
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">期望值(E)</label>
+                        <input type="number" step="0.1" class="form-control" name="expected" id="expected" readonly>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">功能概述</label>
+                        <textarea class="form-control" name="overview" rows="3"></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">工作内容</label>
+                        <textarea class="form-control" name="work_content" rows="3"></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">技术要点</label>
+                        <textarea class="form-control" name="technical_points" rows="2"></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">风险点</label>
+                        <textarea class="form-control" name="risk_points" rows="2"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- 编辑子功能模态框 -->
+<div class="modal fade" id="editSubFunctionModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <form method="POST" id="editSubFunctionForm">
+                <div class="modal-header">
+                    <h5 class="modal-title">编辑子功能</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">功能名称 *</label>
+                        <div class="input-group">
+                            <input type="text" class="form-control" name="function_name" id="edit_subfunction_name" required>
+                            <button type="button" class="btn btn-outline-primary" onclick="aiFillSubFunctionEdit()">
+                                <i class="bi bi-magic"></i> AI填充
+                            </button>
+                        </div>
+                        <small class="form-text text-muted">输入功能名称后，点击"AI填充"可自动生成详细信息</small>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">功能代码</label>
+                        <input type="text" class="form-control" name="function_code" id="edit_function_code">
+                    </div>
+                    <div class="row">
+                        <div class="col-md-4">
+                            <label class="form-label">乐观(O)</label>
+                            <input type="number" step="0.1" class="form-control" name="optimistic" id="edit_optimistic" onchange="calculateExpectedEdit(this)">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">最可能(M)</label>
+                            <input type="number" step="0.1" class="form-control" name="most_likely" id="edit_most_likely" onchange="calculateExpectedEdit(this)">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">悲观(P)</label>
+                            <input type="number" step="0.1" class="form-control" name="pessimistic" id="edit_pessimistic" onchange="calculateExpectedEdit(this)">
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">期望值(E)</label>
+                        <input type="number" step="0.1" class="form-control" name="expected" id="edit_expected" readonly>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">功能概述</label>
+                        <textarea class="form-control" name="overview" id="edit_overview" rows="3"></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">工作内容</label>
+                        <textarea class="form-control" name="work_content" id="edit_work_content" rows="3"></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">技术要点</label>
+                        <textarea class="form-control" name="technical_points" id="edit_technical_points" rows="2"></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">风险点</label>
+                        <textarea class="form-control" name="risk_points" id="edit_risk_points" rows="2"></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">排序</label>
+                        <input type="number" class="form-control" name="sort_order" id="edit_sort_order" value="0">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- 模块工作量重估模态框 -->
+<div class="modal fade" id="reestimateModuleWorkloadModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">LLM重估模块工作量</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-info">
+                    <i class="bi bi-info-circle"></i> 请提供补充描述和背景信息，帮助AI更准确地重新评估工作量。
+                </div>
+                
+                <div class="mb-3">
+                    <label class="form-label">当前工作量</label>
+                    <table class="table table-sm table-bordered">
+                        <thead>
+                            <tr>
+                                <th>乐观(O)</th>
+                                <th>最可能(M)</th>
+                                <th>悲观(P)</th>
+                                <th>期望值(E)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td id="currentModuleOptimistic">{{ module.optimistic or 0 }}</td>
+                                <td id="currentModuleMostLikely">{{ module.most_likely or 0 }}</td>
+                                <td id="currentModulePessimistic">{{ module.pessimistic or 0 }}</td>
+                                <td class="fw-bold" id="currentModuleExpected">{{ module.expected or 0 }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                
+                <div class="mb-3">
+                    <label class="form-label">补充描述 <span class="text-muted">(可选)</span></label>
+                    <textarea class="form-control" id="moduleAdditionalInfo" rows="3" placeholder="请描述模块的补充信息，如新增需求、技术难点、业务复杂度等..."></textarea>
+                    <small class="text-muted">例如：需要集成第三方支付接口，需要处理高并发场景等</small>
+                </div>
+                
+                <div class="mb-3">
+                    <label class="form-label">背景信息 <span class="text-muted">(可选)</span></label>
+                    <textarea class="form-control" id="moduleBackgroundInfo" rows="3" placeholder="请提供项目背景、技术栈、团队情况等背景信息..."></textarea>
+                    <small class="text-muted">例如：使用Vue3+TypeScript开发，团队有3名前端开发人员等</small>
+                </div>
+                
+                <div id="moduleReestimateResult" style="display: none;">
+                    <hr>
+                    <h6>重估结果</h6>
+                    <div id="moduleReestimateReasoning" class="alert alert-light mb-3"></div>
+                    <table class="table table-sm table-bordered">
+                        <thead>
+                            <tr>
+                                <th>乐观(O)</th>
+                                <th>最可能(M)</th>
+                                <th>悲观(P)</th>
+                                <th>期望值(E)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td id="newModuleOptimistic">-</td>
+                                <td id="newModuleMostLikely">-</td>
+                                <td id="newModulePessimistic">-</td>
+                                <td class="fw-bold text-primary" id="newModuleExpected">-</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    
+                    <!-- 子功能工作量勾稽关系提示 -->
+                    <div id="moduleReestimateSubfunctionsInfo" class="mt-3" style="display: none;">
+                        <div class="alert alert-warning">
+                            <h6 class="alert-heading"><i class="bi bi-exclamation-triangle"></i> 勾稽关系提示</h6>
+                            <p class="mb-2">当前模块有 <strong id="subfunctionsCount">0</strong> 个子功能，子功能工作量总和为：</p>
+                            <table class="table table-sm table-bordered mb-2">
+                                <thead>
+                                    <tr>
+                                        <th>乐观(O)</th>
+                                        <th>最可能(M)</th>
+                                        <th>悲观(P)</th>
+                                        <th>期望值(E)</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td id="subfunctionsTotalOptimistic">0</td>
+                                        <td id="subfunctionsTotalMostLikely">0</td>
+                                        <td id="subfunctionsTotalPessimistic">0</td>
+                                        <td class="fw-bold" id="subfunctionsTotalExpected">0</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                            <p class="mb-2">与重估后的模块工作量差异：</p>
+                            <table class="table table-sm table-bordered mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>乐观(O)</th>
+                                        <th>最可能(M)</th>
+                                        <th>悲观(P)</th>
+                                        <th>期望值(E)</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td id="differenceOptimistic" class="text-muted">0</td>
+                                        <td id="differenceMostLikely" class="text-muted">0</td>
+                                        <td id="differencePessimistic" class="text-muted">0</td>
+                                        <td id="differenceExpected" class="fw-bold text-muted">0</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                            <small class="text-muted">
+                                <i class="bi bi-info-circle"></i> 建议：如果差异较大，可以点击"按比例调整子功能"按钮，系统将自动按比例调整所有子功能工作量，使总和等于模块工作量。
+                            </small>
+                        </div>
+                        
+                        <!-- 按比例调整后的子功能工作量预览 -->
+                        <div id="adjustedSubfunctionsPreview" style="display: none;" class="mt-3">
+                            <h6>调整后的子功能工作量预览</h6>
+                            <div class="table-responsive" style="max-height: 300px; overflow-y: auto;">
+                                <table class="table table-sm table-bordered">
+                                    <thead class="table-light sticky-top">
+                                        <tr>
+                                            <th>子功能名称</th>
+                                            <th>原乐观(O)</th>
+                                            <th>新乐观(O)</th>
+                                            <th>原最可能(M)</th>
+                                            <th>新最可能(M)</th>
+                                            <th>原悲观(P)</th>
+                                            <th>新悲观(P)</th>
+                                            <th>原期望(E)</th>
+                                            <th>新期望(E)</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="adjustedSubfunctionsTableBody">
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" onclick="reestimateModuleWorkload()">
+                    <span class="spinner-border spinner-border-sm d-none" id="moduleReestimateSpinner" role="status"></span>
+                    <span id="moduleReestimateBtnText">开始重估</span>
+                </button>
+                <button type="button" class="btn btn-info d-none" id="modulePreviewAdjustBtn" onclick="previewAdjustSubfunctions()">预览调整</button>
+                <button type="button" class="btn btn-success d-none" id="moduleApplyBtn" onclick="applyModuleWorkloadReestimate()">仅更新模块</button>
+                <button type="button" class="btn btn-warning d-none" id="moduleAdjustBtn" onclick="applyAdjustSubfunctions()">按比例调整子功能</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 子功能工作量重估模态框 -->
+<div class="modal fade" id="reestimateSubfunctionWorkloadModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">LLM重估子功能工作量</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-info">
+                    <i class="bi bi-info-circle"></i> 请提供补充描述和背景信息，帮助AI更准确地重新评估工作量。
+                </div>
+                
+                <div class="mb-3">
+                    <label class="form-label">子功能名称</label>
+                    <input type="text" class="form-control" id="reestimateSubfunctionName" readonly>
+                </div>
+                
+                <div class="mb-3">
+                    <label class="form-label">当前工作量</label>
+                    <table class="table table-sm table-bordered">
+                        <thead>
+                            <tr>
+                                <th>乐观(O)</th>
+                                <th>最可能(M)</th>
+                                <th>悲观(P)</th>
+                                <th>期望值(E)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td id="currentSubfunctionOptimistic">-</td>
+                                <td id="currentSubfunctionMostLikely">-</td>
+                                <td id="currentSubfunctionPessimistic">-</td>
+                                <td class="fw-bold" id="currentSubfunctionExpected">-</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                
+                <div class="mb-3">
+                    <label class="form-label">补充描述 <span class="text-muted">(可选)</span></label>
+                    <textarea class="form-control" id="subfunctionAdditionalInfo" rows="3" placeholder="请描述子功能的补充信息，如新增需求、技术难点等..."></textarea>
+                    <small class="text-muted">例如：需要支持批量操作，需要增加数据校验等</small>
+                </div>
+                
+                <div class="mb-3">
+                    <label class="form-label">背景信息 <span class="text-muted">(可选)</span></label>
+                    <textarea class="form-control" id="subfunctionBackgroundInfo" rows="3" placeholder="请提供项目背景、技术栈等背景信息..."></textarea>
+                    <small class="text-muted">例如：使用Element-UI组件库，需要兼容IE11等</small>
+                </div>
+                
+                <div id="subfunctionReestimateResult" style="display: none;">
+                    <hr>
+                    <h6>重估结果</h6>
+                    <div id="subfunctionReestimateReasoning" class="alert alert-light mb-3"></div>
+                    <table class="table table-sm table-bordered">
+                        <thead>
+                            <tr>
+                                <th>乐观(O)</th>
+                                <th>最可能(M)</th>
+                                <th>悲观(P)</th>
+                                <th>期望值(E)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td id="newSubfunctionOptimistic">-</td>
+                                <td id="newSubfunctionMostLikely">-</td>
+                                <td id="newSubfunctionPessimistic">-</td>
+                                <td class="fw-bold text-primary" id="newSubfunctionExpected">-</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" onclick="reestimateSubfunctionWorkload()">
+                    <span class="spinner-border spinner-border-sm d-none" id="subfunctionReestimateSpinner" role="status"></span>
+                    <span id="subfunctionReestimateBtnText">开始重估</span>
+                </button>
+                <button type="button" class="btn btn-success d-none" id="subfunctionApplyBtn" onclick="applySubfunctionWorkloadReestimate()">应用重估结果</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function calculateExpected(input) {
+        const form = input.closest('form');
+        const o = parseFloat(form.querySelector('[name="optimistic"]').value) || 0;
+        const m = parseFloat(form.querySelector('[name="most_likely"]').value) || 0;
+        const p = parseFloat(form.querySelector('[name="pessimistic"]').value) || 0;
+        const expected = (o + 4 * m + p) / 6;
+        form.querySelector('#expected').value = expected.toFixed(1);
+    }
+
+    async function aiFillSubFunction() {
+        const functionName = document.getElementById('subfunction_name').value.trim();
+        if (!functionName) {
+            alert('请先输入功能名称');
+            return;
+        }
+
+        const btn = event.target.closest('button');
+        const originalText = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> 生成中...';
+
+        try {
+            // 获取模块上下文
+            const moduleName = '{{ module.module_name }}';
+            const moduleContext = `模块: ${moduleName}`;
+
+            // 调用API
+            const response = await fetch('/api/llm/generate-subfunction', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    function_name: functionName,
+                    module_context: moduleContext
+                })
+            });
+
+            const result = await response.json();
+
+            if (result.success) {
+                const data = result.data;
+                const form = document.querySelector('#addSubFunctionModal form');
+
+                // 填充表单字段
+                if (data.function_code) {
+                    form.querySelector('[name="function_code"]').value = data.function_code;
+                }
+                if (data.overview) {
+                    form.querySelector('[name="overview"]').value = data.overview;
+                }
+                if (data.work_content) {
+                    form.querySelector('[name="work_content"]').value = data.work_content;
+                }
+                if (data.technical_points) {
+                    form.querySelector('[name="technical_points"]').value = data.technical_points;
+                }
+                if (data.risk_points) {
+                    form.querySelector('[name="risk_points"]').value = data.risk_points;
+                }
+                if (data.optimistic !== undefined) {
+                    form.querySelector('[name="optimistic"]').value = data.optimistic;
+                }
+                if (data.most_likely !== undefined) {
+                    form.querySelector('[name="most_likely"]').value = data.most_likely;
+                }
+                if (data.pessimistic !== undefined) {
+                    form.querySelector('[name="pessimistic"]').value = data.pessimistic;
+                }
+
+                // 计算期望值
+                calculateExpected(form.querySelector('[name="optimistic"]'));
+
+                alert('AI已生成子功能信息！');
+            } else {
+                alert('AI生成失败: ' + (result.message || '未知错误'));
+            }
+        } catch (error) {
+            console.error('AI填充错误:', error);
+            alert('AI填充失败: ' + error.message);
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = originalText;
+        }
+    }
+    
+    // 模块详情页的删除预览
+    function showDeletePreviewFromDetail() {
+        const moduleCode = '{{ module.module_code }}';
+        fetch('/api/module/' + encodeURIComponent(moduleCode) + '/preview')
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showDeletePreview(data.module, data.sub_functions || []);
+                } else {
+                    alert('获取模块信息失败: ' + (data.message || '未知错误'));
+                }
+            })
+            .catch(error => {
+                console.error('获取模块详情失败:', error);
+                alert('获取模块信息失败，请刷新页面后重试');
+            });
+    }
+    
+    // 通用的删除预览函数
+    function showDeletePreview(module, subFunctions) {
+        // 生成预览内容
+        let previewHtml = '<div class="delete-preview">';
+        previewHtml += '<h5 class="text-danger mb-3"><i class="bi bi-exclamation-triangle"></i> 删除预览</h5>';
+        
+        // 模块信息
+        previewHtml += '<div class="card mb-3">';
+        previewHtml += '<div class="card-header bg-danger text-white"><strong>将要删除的模块</strong></div>';
+        previewHtml += '<div class="card-body">';
+        previewHtml += '<table class="table table-sm table-bordered mb-0">';
+        previewHtml += '<tr><th width="30%">模块名称</th><td>' + escapeHtml(module.module_name || '') + '</td></tr>';
+        previewHtml += '<tr><th>模块代码</th><td><code>' + escapeHtml(module.module_code || '') + '</code></td></tr>';
+        previewHtml += '<tr><th>分类</th><td>' + escapeHtml(module.category_name || '') + '</td></tr>';
+        previewHtml += '<tr><th>文件路径</th><td>' + escapeHtml(module.file_path || '') + '</td></tr>';
+        previewHtml += '<tr><th>期望工作量</th><td><strong class="text-primary">' + (module.expected || 0) + ' 人天</strong></td></tr>';
+        previewHtml += '</table>';
+        previewHtml += '</div></div>';
+        
+        // 子功能列表
+        if (subFunctions && subFunctions.length > 0) {
+            previewHtml += '<div class="alert alert-warning">';
+            previewHtml += '<strong><i class="bi bi-exclamation-triangle"></i> 警告：</strong>该模块下有 <strong>' + subFunctions.length + '</strong> 个子功能，删除模块将同时删除所有子功能！';
+            previewHtml += '</div>';
+            
+            previewHtml += '<div class="card">';
+            previewHtml += '<div class="card-header bg-warning"><strong>将要删除的子功能 (' + subFunctions.length + ' 个)</strong></div>';
+            previewHtml += '<div class="card-body" style="max-height: 300px; overflow-y: auto;">';
+            previewHtml += '<table class="table table-sm table-bordered table-hover mb-0">';
+            previewHtml += '<thead class="table-light"><tr>';
+            previewHtml += '<th width="5%">序号</th><th>功能名称</th><th>功能代码</th><th>期望值</th>';
+            previewHtml += '</tr></thead><tbody>';
+            
+            subFunctions.forEach(function(sf, index) {
+                previewHtml += '<tr>';
+                previewHtml += '<td>' + (index + 1) + '</td>';
+                previewHtml += '<td>' + escapeHtml(sf.function_name || '') + '</td>';
+                previewHtml += '<td><code>' + escapeHtml(sf.function_code || '') + '</code></td>';
+                previewHtml += '<td>' + (sf.expected || 0) + ' 人天</td>';
+                previewHtml += '</tr>';
+            });
+            
+            previewHtml += '</tbody></table>';
+            previewHtml += '</div></div>';
+        } else {
+            previewHtml += '<div class="alert alert-info">该模块下没有子功能。</div>';
+        }
+        
+        previewHtml += '<div class="alert alert-danger mt-3">';
+        previewHtml += '<strong><i class="bi bi-exclamation-circle"></i> 重要提示：</strong>此操作不可恢复，请谨慎操作！';
+        previewHtml += '</div>';
+        previewHtml += '</div>';
+        
+        // 创建模态框
+        const modalHtml = `
+            <div class="modal fade" id="deletePreviewModal" tabindex="-1" aria-labelledby="deletePreviewModalLabel" aria-hidden="true">
+                <div class="modal-dialog modal-lg modal-dialog-scrollable">
+                    <div class="modal-content">
+                        <div class="modal-header bg-danger text-white">
+                            <h5 class="modal-title" id="deletePreviewModalLabel">
+                                <i class="bi bi-exclamation-triangle"></i> 确认删除模块
+                            </h5>
+                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body">
+                            ${previewHtml}
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                            <button type="button" class="btn btn-danger" id="confirmDeleteBtn" onclick="confirmDeleteModule('${module.module_code}')">
+                                <i class="bi bi-trash"></i> 确认删除
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+        
+        // 移除旧的模态框（如果存在）
+        const oldModal = document.getElementById('deletePreviewModal');
+        if (oldModal) {
+            oldModal.remove();
+        }
+        
+        // 添加新模态框
+        document.body.insertAdjacentHTML('beforeend', modalHtml);
+        
+        // 显示模态框
+        const modal = new bootstrap.Modal(document.getElementById('deletePreviewModal'));
+        modal.show();
+        
+        // 模态框关闭时清理
+        document.getElementById('deletePreviewModal').addEventListener('hidden.bs.modal', function() {
+            this.remove();
+        });
+    }
+    
+    function confirmDeleteModule(moduleCode) {
+        // 第一次确认
+        if (!confirm('这是第一次确认：\n\n确定要删除此模块吗？\n\n点击"确定"后将进行第二次确认。')) {
+            return;
+        }
+        
+        // 第二次确认
+        if (!confirm('这是第二次确认：\n\n您真的要删除此模块吗？\n\n此操作不可恢复！\n\n点击"确定"将立即删除模块。')) {
+            return;
+        }
+        
+        // 创建表单并提交
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = '/module/' + encodeURIComponent(moduleCode) + '/delete';
+        
+        // 添加 CSRF token（如果有）
+        const csrfToken = document.querySelector('meta[name="csrf-token"]');
+        if (csrfToken) {
+            const csrfInput = document.createElement('input');
+            csrfInput.type = 'hidden';
+            csrfInput.name = 'csrf_token';
+            csrfInput.value = csrfToken.getAttribute('content');
+            form.appendChild(csrfInput);
+        }
+        
+        document.body.appendChild(form);
+        form.submit();
+    }
+    
+    function escapeHtml(text) {
+        if (text === null || text === undefined) {
+            return '';
+        }
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+    
+    // 编辑子功能
+    function editSubFunction(subfunctionId) {
+        // 从API获取子功能详情
+        fetch('/api/subfunction/' + subfunctionId)
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    const sf = data.subfunction;
+                    // 填充表单
+                    document.getElementById('edit_subfunction_name').value = sf.function_name || '';
+                    document.getElementById('edit_function_code').value = sf.function_code || '';
+                    document.getElementById('edit_optimistic').value = sf.optimistic || 0;
+                    document.getElementById('edit_most_likely').value = sf.most_likely || 0;
+                    document.getElementById('edit_pessimistic').value = sf.pessimistic || 0;
+                    document.getElementById('edit_expected').value = sf.expected || 0;
+                    document.getElementById('edit_overview').value = sf.overview || '';
+                    document.getElementById('edit_work_content').value = sf.work_content || '';
+                    document.getElementById('edit_technical_points').value = sf.technical_points || '';
+                    document.getElementById('edit_risk_points').value = sf.risk_points || '';
+                    document.getElementById('edit_sort_order').value = sf.sort_order || 0;
+                    
+                    // 设置表单action
+                    document.getElementById('editSubFunctionForm').action = '/subfunction/' + subfunctionId + '/edit';
+                    
+                    // 显示模态框
+                    const modal = new bootstrap.Modal(document.getElementById('editSubFunctionModal'));
+                    modal.show();
+                } else {
+                    alert('获取子功能信息失败: ' + (data.message || '未知错误'));
+                }
+            })
+            .catch(error => {
+                console.error('获取子功能详情失败:', error);
+                alert('获取子功能信息失败，请刷新页面后重试');
+            });
+    }
+    
+    // 编辑表单的期望值计算
+    function calculateExpectedEdit(input) {
+        const form = input.closest('form');
+        const o = parseFloat(document.getElementById('edit_optimistic').value) || 0;
+        const m = parseFloat(document.getElementById('edit_most_likely').value) || 0;
+        const p = parseFloat(document.getElementById('edit_pessimistic').value) || 0;
+        const expected = (o + 4 * m + p) / 6;
+        document.getElementById('edit_expected').value = expected.toFixed(1);
+    }
+    
+    // 编辑表单的AI填充
+    async function aiFillSubFunctionEdit() {
+        const functionName = document.getElementById('edit_subfunction_name').value.trim();
+        if (!functionName) {
+            alert('请先输入功能名称');
+            return;
+        }
+
+        const btn = event.target.closest('button');
+        const originalText = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> 生成中...';
+
+        try {
+            // 获取模块上下文
+            const moduleName = '{{ module.module_name }}';
+            const moduleContext = `模块: ${moduleName}`;
+
+            // 调用API
+            const response = await fetch('/api/llm/generate-subfunction', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    function_name: functionName,
+                    module_context: moduleContext
+                })
+            });
+
+            const result = await response.json();
+
+            if (result.success) {
+                const data = result.data;
+
+                // 填充表单字段
+                if (data.function_code) {
+                    document.getElementById('edit_function_code').value = data.function_code;
+                }
+                if (data.overview) {
+                    document.getElementById('edit_overview').value = data.overview;
+                }
+                if (data.work_content) {
+                    document.getElementById('edit_work_content').value = data.work_content;
+                }
+                if (data.technical_points) {
+                    document.getElementById('edit_technical_points').value = data.technical_points;
+                }
+                if (data.risk_points) {
+                    document.getElementById('edit_risk_points').value = data.risk_points;
+                }
+                if (data.optimistic !== undefined) {
+                    document.getElementById('edit_optimistic').value = data.optimistic;
+                }
+                if (data.most_likely !== undefined) {
+                    document.getElementById('edit_most_likely').value = data.most_likely;
+                }
+                if (data.pessimistic !== undefined) {
+                    document.getElementById('edit_pessimistic').value = data.pessimistic;
+                }
+
+                // 计算期望值
+                calculateExpectedEdit(document.getElementById('edit_optimistic'));
+
+                alert('AI已生成子功能信息！');
+            } else {
+                alert('AI生成失败: ' + (result.message || '未知错误'));
+            }
+        } catch (error) {
+            console.error('AI填充错误:', error);
+            alert('AI填充失败: ' + error.message);
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = originalText;
+        }
+    }
+
+    // 显示模块工作量重估模态框
+    function showReestimateModuleWorkloadModal() {
+        // 重置表单
+        document.getElementById('moduleAdditionalInfo').value = '';
+        document.getElementById('moduleBackgroundInfo').value = '';
+        document.getElementById('moduleReestimateResult').style.display = 'none';
+        document.getElementById('moduleApplyBtn').classList.add('d-none');
+        document.getElementById('modulePreviewAdjustBtn').classList.add('d-none');
+        document.getElementById('moduleAdjustBtn').classList.add('d-none');
+        document.getElementById('moduleReestimateSubfunctionsInfo').style.display = 'none';
+        document.getElementById('adjustedSubfunctionsPreview').style.display = 'none';
+        document.getElementById('moduleReestimateBtnText').textContent = '开始重估';
+        
+        const modal = new bootstrap.Modal(document.getElementById('reestimateModuleWorkloadModal'));
+        modal.show();
+    }
+
+    // 重估模块工作量
+    async function reestimateModuleWorkload() {
+        const btn = document.getElementById('moduleReestimateBtnText');
+        const spinner = document.getElementById('moduleReestimateSpinner');
+        const additionalInfo = document.getElementById('moduleAdditionalInfo').value.trim();
+        const backgroundInfo = document.getElementById('moduleBackgroundInfo').value.trim();
+        
+        btn.textContent = '重估中...';
+        spinner.classList.remove('d-none');
+        
+        try {
+            const response = await fetch('/api/llm/reestimate-module-workload', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    module_code: '{{ module.module_code }}',
+                    additional_info: additionalInfo,
+                    background_info: backgroundInfo
+                })
+            });
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                const data = result.data;
+                
+                // 显示重估结果
+                document.getElementById('moduleReestimateReasoning').textContent = data.reasoning || 'AI已根据提供的信息重新评估工作量';
+                document.getElementById('newModuleOptimistic').textContent = data.optimistic.toFixed(1);
+                document.getElementById('newModuleMostLikely').textContent = data.most_likely.toFixed(1);
+                document.getElementById('newModulePessimistic').textContent = data.pessimistic.toFixed(1);
+                document.getElementById('newModuleExpected').textContent = data.expected.toFixed(1);
+                
+                // 显示子功能工作量勾稽关系信息
+                if (data.subfunctions_info && data.subfunctions_info.count > 0) {
+                    const sfInfo = data.subfunctions_info;
+                    const diff = data.difference;
+                    
+                    document.getElementById('subfunctionsCount').textContent = sfInfo.count;
+                    document.getElementById('subfunctionsTotalOptimistic').textContent = sfInfo.total_optimistic.toFixed(1);
+                    document.getElementById('subfunctionsTotalMostLikely').textContent = sfInfo.total_most_likely.toFixed(1);
+                    document.getElementById('subfunctionsTotalPessimistic').textContent = sfInfo.total_pessimistic.toFixed(1);
+                    document.getElementById('subfunctionsTotalExpected').textContent = sfInfo.total_expected.toFixed(1);
+                    
+                    // 显示差异，正数用绿色，负数用红色
+                    const formatDifference = (val) => {
+                        const formatted = val >= 0 ? `+${val.toFixed(1)}` : val.toFixed(1);
+                        return formatted;
+                    };
+                    
+                    const setDifferenceColor = (elementId, value) => {
+                        const element = document.getElementById(elementId);
+                        element.textContent = formatDifference(value);
+                        if (Math.abs(value) < 0.1) {
+                            element.className = 'text-muted';
+                        } else if (value > 0) {
+                            element.className = 'text-success fw-bold';
+                        } else {
+                            element.className = 'text-danger fw-bold';
+                        }
+                    };
+                    
+                    setDifferenceColor('differenceOptimistic', diff.optimistic);
+                    setDifferenceColor('differenceMostLikely', diff.most_likely);
+                    setDifferenceColor('differencePessimistic', diff.pessimistic);
+                    setDifferenceColor('differenceExpected', diff.expected);
+                    
+                    document.getElementById('moduleReestimateSubfunctionsInfo').style.display = 'block';
+                    
+                    // 如果有调整后的子功能数据，显示预览和调整按钮
+                    if (data.adjusted_subfunctions && data.adjusted_subfunctions.length > 0) {
+                        document.getElementById('modulePreviewAdjustBtn').classList.remove('d-none');
+                        document.getElementById('moduleAdjustBtn').classList.remove('d-none');
+                    }
+                } else {
+                    document.getElementById('moduleReestimateSubfunctionsInfo').style.display = 'none';
+                    document.getElementById('adjustedSubfunctionsPreview').style.display = 'none';
+                }
+                
+                document.getElementById('moduleReestimateResult').style.display = 'block';
+                document.getElementById('moduleApplyBtn').classList.remove('d-none');
+                
+                // 保存重估结果到全局变量
+                window.moduleReestimateResult = data;
+            } else {
+                alert('重估失败: ' + (result.message || '未知错误'));
+            }
+        } catch (error) {
+            console.error('重估错误:', error);
+            alert('重估失败: ' + error.message);
+        } finally {
+            btn.textContent = '开始重估';
+            spinner.classList.add('d-none');
+        }
+    }
+
+    // 预览按比例调整后的子功能工作量
+    function previewAdjustSubfunctions() {
+        if (!window.moduleReestimateResult || !window.moduleReestimateResult.adjusted_subfunctions) {
+            alert('没有可预览的调整数据');
+            return;
+        }
+        
+        const adjusted = window.moduleReestimateResult.adjusted_subfunctions;
+        const tbody = document.getElementById('adjustedSubfunctionsTableBody');
+        tbody.innerHTML = '';
+        
+        adjusted.forEach(sf => {
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td>${sf.function_name}</td>
+                <td>${sf.original.optimistic.toFixed(1)}</td>
+                <td class="text-primary fw-bold">${sf.adjusted.optimistic.toFixed(1)}</td>
+                <td>${sf.original.most_likely.toFixed(1)}</td>
+                <td class="text-primary fw-bold">${sf.adjusted.most_likely.toFixed(1)}</td>
+                <td>${sf.original.pessimistic.toFixed(1)}</td>
+                <td class="text-primary fw-bold">${sf.adjusted.pessimistic.toFixed(1)}</td>
+                <td>${sf.original.expected.toFixed(1)}</td>
+                <td class="text-primary fw-bold">${sf.adjusted.expected.toFixed(1)}</td>
+            `;
+            tbody.appendChild(row);
+        });
+        
+        document.getElementById('adjustedSubfunctionsPreview').style.display = 'block';
+    }
+
+    // 应用模块工作量重估结果（仅更新模块，不调整子功能）
+    async function applyModuleWorkloadReestimate() {
+        if (!window.moduleReestimateResult) {
+            alert('没有可应用的重估结果');
+            return;
+        }
+        
+        if (!confirm('确定要应用重估结果并更新模块工作量吗？\n注意：这将只更新模块工作量，不会调整子功能工作量。')) {
+            return;
+        }
+        
+        try {
+            const response = await fetch('/api/module/{{ module.module_code }}/update-workload', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    optimistic: window.moduleReestimateResult.optimistic,
+                    most_likely: window.moduleReestimateResult.most_likely,
+                    pessimistic: window.moduleReestimateResult.pessimistic
+                })
+            });
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                alert('工作量更新成功！');
+                location.reload();
+            } else {
+                alert('更新失败: ' + (result.message || '未知错误'));
+            }
+        } catch (error) {
+            console.error('更新错误:', error);
+            alert('更新失败: ' + error.message);
+        }
+    }
+
+    // 按比例调整子功能工作量，使总和等于模块工作量
+    async function applyAdjustSubfunctions() {
+        if (!window.moduleReestimateResult) {
+            alert('没有可应用的重估结果');
+            return;
+        }
+        
+        const data = window.moduleReestimateResult;
+        const subfunctionsCount = data.subfunctions_info ? data.subfunctions_info.count : 0;
+        
+        if (subfunctionsCount === 0) {
+            alert('该模块没有子功能，无法进行调整');
+            return;
+        }
+        
+        if (!confirm(`确定要按比例调整 ${subfunctionsCount} 个子功能的工作量吗？\n\n调整后：\n- 模块工作量将更新为：期望值 ${data.expected.toFixed(1)} 人天\n- 所有子功能工作量将按比例调整，使总和等于模块工作量\n- 这样可以确保勾稽关系的一致性`)) {
+            return;
+        }
+        
+        try {
+            const response = await fetch('/api/module/{{ module.module_code }}/adjust-subfunctions-workload', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    optimistic: data.optimistic,
+                    most_likely: data.most_likely,
+                    pessimistic: data.pessimistic,
+                    expected: data.expected
+                })
+            });
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                alert(result.message || '调整成功！');
+                location.reload();
+            } else {
+                alert('调整失败: ' + (result.message || '未知错误'));
+            }
+        } catch (error) {
+            console.error('调整错误:', error);
+            alert('调整失败: ' + error.message);
+        }
+    }
+
+    // 显示子功能工作量重估模态框
+    let currentReestimateSubfunctionId = null;
+    
+    function showReestimateSubfunctionWorkloadModal(subfunctionId) {
+        currentReestimateSubfunctionId = subfunctionId;
+        
+        // 获取子功能信息
+        fetch('/api/subfunction/' + subfunctionId)
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    const sf = data.subfunction;
+                    
+                    // 填充当前信息
+                    document.getElementById('reestimateSubfunctionName').value = sf.function_name || '';
+                    document.getElementById('currentSubfunctionOptimistic').textContent = sf.optimistic || 0;
+                    document.getElementById('currentSubfunctionMostLikely').textContent = sf.most_likely || 0;
+                    document.getElementById('currentSubfunctionPessimistic').textContent = sf.pessimistic || 0;
+                    document.getElementById('currentSubfunctionExpected').textContent = sf.expected || 0;
+                    
+                    // 重置表单
+                    document.getElementById('subfunctionAdditionalInfo').value = '';
+                    document.getElementById('subfunctionBackgroundInfo').value = '';
+                    document.getElementById('subfunctionReestimateResult').style.display = 'none';
+                    document.getElementById('subfunctionApplyBtn').classList.add('d-none');
+                    document.getElementById('subfunctionReestimateBtnText').textContent = '开始重估';
+                    
+                    // 保存子功能信息到全局变量
+                    window.currentSubfunctionInfo = sf;
+                    
+                    const modal = new bootstrap.Modal(document.getElementById('reestimateSubfunctionWorkloadModal'));
+                    modal.show();
+                } else {
+                    alert('获取子功能信息失败: ' + (data.message || '未知错误'));
+                }
+            })
+            .catch(error => {
+                console.error('获取子功能信息失败:', error);
+                alert('获取子功能信息失败: ' + error.message);
+            });
+    }
+
+    // 重估子功能工作量
+    async function reestimateSubfunctionWorkload() {
+        if (!currentReestimateSubfunctionId || !window.currentSubfunctionInfo) {
+            alert('子功能信息不完整');
+            return;
+        }
+        
+        const btn = document.getElementById('subfunctionReestimateBtnText');
+        const spinner = document.getElementById('subfunctionReestimateSpinner');
+        const additionalInfo = document.getElementById('subfunctionAdditionalInfo').value.trim();
+        const backgroundInfo = document.getElementById('subfunctionBackgroundInfo').value.trim();
+        const sf = window.currentSubfunctionInfo;
+        
+        btn.textContent = '重估中...';
+        spinner.classList.remove('d-none');
+        
+        try {
+            const response = await fetch('/api/llm/reestimate-subfunction-workload', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    subfunction_id: currentReestimateSubfunctionId,
+                    additional_info: additionalInfo,
+                    background_info: backgroundInfo
+                })
+            });
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                const data = result.data;
+                
+                // 显示重估结果
+                const reasoning = data.reasoning || 'AI已根据提供的信息重新评估工作量';
+                const justification = data.necessity_justification || '';
+                document.getElementById('subfunctionReestimateReasoning').innerHTML = 
+                    reasoning + (justification ? `<br><br><strong>必要性说明：</strong><br>${justification}` : '');
+                document.getElementById('newSubfunctionOptimistic').textContent = data.optimistic.toFixed(1);
+                document.getElementById('newSubfunctionMostLikely').textContent = data.most_likely.toFixed(1);
+                document.getElementById('newSubfunctionPessimistic').textContent = data.pessimistic.toFixed(1);
+                document.getElementById('newSubfunctionExpected').textContent = data.expected.toFixed(1);
+                
+                document.getElementById('subfunctionReestimateResult').style.display = 'block';
+                document.getElementById('subfunctionApplyBtn').classList.remove('d-none');
+                
+                // 保存重估结果到全局变量
+                window.subfunctionReestimateResult = data;
+            } else {
+                alert('重估失败: ' + (result.message || '未知错误'));
+            }
+        } catch (error) {
+            console.error('重估错误:', error);
+            alert('重估失败: ' + error.message);
+        } finally {
+            btn.textContent = '开始重估';
+            spinner.classList.add('d-none');
+        }
+    }
+
+    // 应用子功能工作量重估结果
+    async function applySubfunctionWorkloadReestimate() {
+        if (!currentReestimateSubfunctionId || !window.subfunctionReestimateResult) {
+            alert('没有可应用的重估结果');
+            return;
+        }
+        
+        if (!confirm('确定要应用重估结果并更新子功能工作量吗？')) {
+            return;
+        }
+        
+        try {
+            const response = await fetch('/api/subfunction/' + currentReestimateSubfunctionId + '/update-workload', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    optimistic: window.subfunctionReestimateResult.optimistic,
+                    most_likely: window.subfunctionReestimateResult.most_likely,
+                    pessimistic: window.subfunctionReestimateResult.pessimistic
+                })
+            });
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                alert('工作量更新成功！');
+                location.reload();
+            } else {
+                alert('更新失败: ' + (result.message || '未知错误'));
+            }
+        } catch (error) {
+            console.error('更新错误:', error);
+            alert('更新失败: ' + error.message);
+        }
+    }
+    
+    // 汇算模块工作量（计算子功能总和）
+    async function recalculateModuleWorkload() {
+        if (!confirm('确定要汇算所有子功能的工作量总和并更新模块工作量吗？\n\n这将：\n- 计算所有子功能的工作量总和（乐观、最可能、悲观、期望值）\n- 更新模块工作量为子功能总和\n- 确保勾稽关系的一致性')) {
+            return;
+        }
+        
+        try {
+            const response = await fetch('/api/module/{{ module.module_code }}/recalculate-workload', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                }
+            });
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                const data = result.data;
+                alert(`汇算成功！\n\n子功能数量: ${data.subfunctions_count}\n\n更新后的模块工作量:\n- 乐观(O): ${data.workload.optimistic.toFixed(1)} 人天\n- 最可能(M): ${data.workload.most_likely.toFixed(1)} 人天\n- 悲观(P): ${data.workload.pessimistic.toFixed(1)} 人天\n- 期望值(E): ${data.workload.expected.toFixed(1)} 人天`);
+                location.reload();
+            } else {
+                alert('汇算失败: ' + (result.message || '未知错误'));
+            }
+        } catch (error) {
+            console.error('汇算错误:', error);
+            alert('汇算失败: ' + error.message);
+        }
+    }
+</script>
+{% endblock %}
+
